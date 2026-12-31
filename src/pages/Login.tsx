@@ -1,5 +1,6 @@
 import { useLang } from "@/lib/lang";
 import AuthShell from "@/components/auth/AuthShell";
+import GoogleIcon from "@/components/auth/GoogleIcon";
 import { signInWithFirebase,signInWithGoogle } from "@/lib/auth";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { safeRedirect } from "@/lib/validation";
@@ -159,7 +160,7 @@ export default function Login() {
           >
             {googleLoading
               ? <i className="fas fa-spinner fa-spin" />
-              : <i className="fab fa-google text-secondary" />}
+              : <GoogleIcon />}
             Google
           </button>
           <button

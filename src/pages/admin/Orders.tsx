@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/firestore/admin";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { useAllBookings } from "@/hooks/useAllBookings";
 import { csvCell } from "@/lib/dashboard";
@@ -90,6 +91,7 @@ export default function AdminOrders() {
       } else {
         throw new Error("Database is unavailable.");
       }
+      logAdmin("Changed order status", orders.find((o) => o.id === id)?.serviceTitle ?? id, `${id} → ${status}`);
       toast.success("Status updated.");
     } catch {
       toast.error("Could not update this order.");

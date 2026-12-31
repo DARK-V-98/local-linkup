@@ -1,6 +1,9 @@
-﻿import DashboardShell from "@/components/dashboard/DashboardShell";
+import DashboardShell from "@/components/dashboard/DashboardShell";
 import { isFirebaseConfigured } from "@/lib/firebase";
-import { setUserStatus,subscribeToUsers,type UserProfile } from "@/lib/firestore/users";
+import ConfirmDialog from "@/components/dashboard/ConfirmDialog";
+import { DEVELOPER_EMAIL,getUser,isDeveloper } from "@/lib/auth";
+import { changeUserRole,setUserStatus } from "@/lib/firestore/admin";
+import { subscribeToUsers,type UserProfile } from "@/lib/firestore/users";
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +21,7 @@ const adminSidebarItems = [
 ];
 
 type Role = "buyer" | "seller" | "admin" | "developer";
+type GivenRole = Exclude<Role, "developer">;
 type UserStatus = "active" | "suspended" | "pending";
 
 interface AdminUser {
@@ -41,7 +45,7 @@ function toAdminUser(p: UserProfile): AdminUser {
     name: p.name ?? "Unnamed",
     email: p.email ?? "",
     phone: p.phone ?? "",
-    role: (p.role ?? "buyer") as Role,
+    role: p.email?.toLowerCase() === DEVELOPER_EMAIL ? "developer" : ((p.role ?? "buyer") as Role),
     district: p.district ?? "—",
     status: p.status ?? "active",
     verified: Boolean(p.verified),
@@ -65,13 +69,27 @@ const STATUS_STYLE: Record<UserStatus, string> = {
   pending: "bg-amber-50 text-amber-600",
 };
 
+const ROLE_LABEL: Record<Role, string> = { buyer: "Buyer", seller: "Seller", admin: "Admin", developer: "Owner" };
+const ROLE_EFFECT: Record<GivenRole, string> = {
+  admin: "They will be able to open the admin console, see all users and orders, and change website settings. Only choose this for someone you trust.",
+  seller: "They will be able to list services and receive bookings. They will not have admin access.",
+  buyer: "They will only be able to book services and post requests. They will not have admin access.",
+};
+
 export default function AdminUsers() {
+  const me = getUser();
+  const owner = isDeveloper(me);
+  const [pending, setPending] = useState<{ user: AdminUser; role: GivenRole } | null>(null);
+  const [email, setEmail] = useState("");
+  const [emailRole, setEmailRole] = useState<GivenRole>("admin");
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(isFirebaseConfigured);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | "all">("all");
   const [statusFilter, setStatusFilter] = useState<UserStatus | "all">("all");
-  const [selected, setSelected] = useState<AdminUser | null>(null);
+  const [selectedId, setSelectedId] = useState("");
+  const selected = users.find((u) => u.id === selectedId) ?? null;
+  const setSelected = (u: AdminUser | null) => setSelectedId(u?.id ?? "");
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -99,15 +117,38 @@ export default function AdminUsers() {
     const u = users.find((x) => x.id === id);
     if (!u) return;
     const next: UserStatus = u.status === "suspended" ? "active" : "suspended";
-
-    if (selected?.id === id) setSelected({ ...selected, status: next });
     try {
-      await setUserStatus(id, next);
+      await setUserStatus(u, next);
       // The snapshot listener refreshes the row; no local mutation needed.
       toast.success(next === "active" ? "User reactivated." : "User suspended.");
     } catch {
-      if (selected?.id === id) setSelected({ ...selected, status: u.status });
       toast.error("Could not update this user.");
+    }
+  };
+
+  // The same limits are enforced by the database rules.
+  const canSuspend = (u: AdminUser) => u.role !== "developer" && u.id !== me?.id && (owner || u.role !== "admin");
+  const canChangeRole = (u: AdminUser) => owner && u.role !== "developer" && u.id !== me?.id;
+  const askRole = (user: AdminUser, role: GivenRole) => { if (role !== user.role) setPending({ user, role }); };
+
+  const giveRoleByEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    const u = users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+    if (!u) { toast.error("No account uses this email. Ask them to sign up on the website first."); return; }
+    if (!canChangeRole(u)) { toast.error("This account's role cannot be changed."); return; }
+    if (u.role === emailRole) { toast.info(`${u.name} already has the ${ROLE_LABEL[emailRole]} role.`); return; }
+    askRole(u, emailRole);
+  };
+
+  const saveRole = async () => {
+    if (!pending) return;
+    const { user, role } = pending;
+    try {
+      await changeUserRole(user, user.role, role);
+      setEmail("");
+      toast.success(`${user.name} is now ${role === "admin" ? "an admin" : `a ${role}`}.`);
+    } catch {
+      toast.error("Could not change this role. Only the owner account can do this.");
     }
   };
 
@@ -120,12 +161,12 @@ export default function AdminUsers() {
 
   return (
     <DashboardShell role="System Admin" sidebarItems={adminSidebarItems}>
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-black text-slate-900">User Management</h1>
           <p className="text-slate-500 font-medium mt-1">View, manage and moderate all platform users.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["all", "buyer", "seller", "admin"] as const).map((r) => (
             <button key={r} onClick={() => setRoleFilter(r)}
               className={`px-4 py-2 rounded-xl text-xs font-bold capitalize transition ${roleFilter === r ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-500 hover:border-slate-400"}`}>
@@ -134,6 +175,20 @@ export default function AdminUsers() {
           ))}
         </div>
       </div>
+
+      {owner ? (
+        <form onSubmit={giveRoleByEmail} className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold text-slate-900">Give someone a role</h2>
+          <p className="mt-1 text-sm text-slate-500">They need an account on the website first. You can also change a role in the list below.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <input type="email" required aria-label="Account email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their account email" className="h-11 min-w-[220px] flex-1 rounded-xl border border-slate-200 px-4 text-sm" />
+            <select aria-label="Role to give" value={emailRole} onChange={(e) => setEmailRole(e.target.value as GivenRole)} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold">
+              {(["admin", "seller", "buyer"] as const).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            </select>
+            <button disabled={loading} className="h-11 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-50">Give role</button>
+          </div>
+        </form>
+      ) : <p className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">Only the owner account can change roles or manage other admins.</p>}
 
       {/* Search + status filter */}
       <div className="flex gap-3 mb-6 flex-wrap">
@@ -146,7 +201,7 @@ export default function AdminUsers() {
             className="w-full border border-slate-200 rounded-xl pl-11 pr-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["all", "active", "pending", "suspended"] as const).map((s) => (
             <button key={s} onClick={() => setStatusFilter(s)}
               className={`px-3 py-2 rounded-xl text-xs font-bold capitalize transition ${statusFilter === s ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-500 hover:border-slate-400"}`}>
@@ -159,8 +214,8 @@ export default function AdminUsers() {
 
       <div className="flex gap-6">
         {/* Table */}
-        <div className="flex-1 min-w-0 bg-white rounded-3xl border border-slate-200 overflow-hidden">
-          <table className="w-full">
+        <div className="flex-1 min-w-0 bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+          <table className="w-full min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-100">
                 {["User", "Role", "District", "Status", "Activity", "Actions"].map((h) => (
@@ -190,7 +245,12 @@ export default function AdminUsers() {
                     </div>
                   </td>
                   <td className="px-5 py-4">
-                    <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border capitalize ${ROLE_STYLE[user.role]}`}>{user.role}</span>
+                    {canChangeRole(user) ? (
+                      <select aria-label={`Role for ${user.name}`} value={user.role} onClick={(e) => e.stopPropagation()} onChange={(e) => askRole(user, e.target.value as GivenRole)}
+                        className={`h-9 rounded-lg border px-2 text-xs font-bold ${ROLE_STYLE[user.role]}`}>
+                        {(["buyer", "seller", "admin"] as const).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                      </select>
+                    ) : <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border ${ROLE_STYLE[user.role]}`}>{ROLE_LABEL[user.role]}</span>}
                   </td>
                   <td className="px-5 py-4 text-sm text-slate-600 font-semibold">{user.district}</td>
                   <td className="px-5 py-4">
@@ -202,15 +262,18 @@ export default function AdminUsers() {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       <button
+                        disabled={!canSuspend(user)}
+                        aria-label={`${user.status === "suspended" ? "Reactivate" : "Suspend"} ${user.name}`}
                         onClick={() => toggleSuspend(user.id)}
-                        className={`w-8 h-8 rounded-lg grid place-items-center transition text-xs ${user.status === "suspended" ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white" : "bg-rose-50 text-rose-500 hover:bg-rose-600 hover:text-white"}`}
+                        className={`w-8 h-8 rounded-lg grid place-items-center transition text-xs disabled:opacity-30 disabled:pointer-events-none ${user.status === "suspended" ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white" : "bg-rose-50 text-rose-500 hover:bg-rose-600 hover:text-white"}`}
                         title={user.status === "suspended" ? "Reactivate" : "Suspend"}
                       >
                         <i className={`fas ${user.status === "suspended" ? "fa-lock-open" : "fa-ban"}`} />
                       </button>
                       <button
                         onClick={() => setSelected(user)}
-                        className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-900 hover:text-white transition grid place-items-center text-xs"
+                        aria-label={`View ${user.name}`}
+                        className="hidden w-8 h-8 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-900 hover:text-white transition xl:grid place-items-center text-xs"
                       >
                         <i className="fas fa-eye" />
                       </button>
@@ -256,7 +319,7 @@ export default function AdminUsers() {
 
               <div className="space-y-2 text-sm mb-5">
                 {[
-                  { label: "Role", val: selected.role },
+                  { label: "Role", val: ROLE_LABEL[selected.role] },
                   { label: "Phone", val: selected.phone },
                   { label: "District", val: selected.district },
                   { label: "Status", val: selected.status },
@@ -274,8 +337,9 @@ export default function AdminUsers() {
 
               <div className="space-y-2">
                 <button
+                  disabled={!canSuspend(selected)}
                   onClick={() => toggleSuspend(selected.id)}
-                  className={`w-full py-2.5 rounded-xl text-sm font-bold transition ${selected.status === "suspended" ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-rose-600 text-white hover:bg-rose-700"}`}
+                  className={`w-full disabled:opacity-40 py-2.5 rounded-xl text-sm font-bold transition ${selected.status === "suspended" ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-rose-600 text-white hover:bg-rose-700"}`}
                 >
                   <i className={`fas ${selected.status === "suspended" ? "fa-lock-open" : "fa-ban"} mr-1.5`} />
                   {selected.status === "suspended" ? "Reactivate Account" : "Suspend Account"}
@@ -291,6 +355,14 @@ export default function AdminUsers() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!pending}
+        title={pending ? `Make ${pending.user.name} ${pending.role === "admin" ? "an admin" : `a ${pending.role}`}?` : ""}
+        body={pending ? `${pending.user.email}. ${ROLE_EFFECT[pending.role]}${pending.user.role === "seller" ? " As they are a seller now, they will no longer be able to edit their services." : ""}` : ""}
+        confirm="Change role"
+        onConfirm={saveRole}
+        onClose={() => setPending(null)}
+      />
     </DashboardShell>
   );
 }

@@ -28,6 +28,11 @@ service cloud.firestore {
       let path = /databases/$(database)/documents/settings/platform;
       return !exists(path) || (get(path).data.get('registrationOpen', true) == true && (role != 'seller' || get(path).data.get('newSellerApplications', true) == true));
     }
+    // On/off switches in Admin → Settings. Missing settings mean "on".
+    function switchedOn(name) {
+      let path = /databases/$(database)/documents/settings/platform;
+      return !exists(path) || get(path).data.get(name, true) == true;
+    }
     match /users/{uid} {
       allow get: if self(uid) || admin();
       allow list: if admin();
@@ -111,10 +116,18 @@ service cloud.firestore {
       allow delete: if admin() || (seller() && resource.data.sellerId == request.auth.uid);
     }
     match /categories/{id} { allow read: if true; allow write: if admin(); }
+    // Admin activity log: written with the change it describes, and never edited or deleted.
+    match /adminLogs/{id} {
+      allow read: if admin();
+      allow create: if admin() && added().keys().hasOnly(['actorId','actorName','action','target','detail','createdAt'])
+        && added().actorId == request.auth.uid && added().actorName == myName() && stampedNow('createdAt')
+        && text(added().action,100) && short(added(),'target',300) && short(added(),'detail',500);
+      allow update, delete: if false;
+    }
     match /settings/platform { allow read: if true; allow write: if admin(); }
     match /jobRequests/{id} {
       allow read: if active(); // The poster's phone number lives in private/contact.
-      allow create: if active() && request.resource.data.authorId == request.auth.uid
+      allow create: if active() && switchedOn('postingOpen') && request.resource.data.authorId == request.auth.uid
         && request.resource.data.status == 'open' && request.resource.data.responses == 0
         && request.resource.data.keys().hasOnly(['title','category','categoryIcon','description','budget','district','urgency','authorId','authorName','verified','responses','status','createdAt'])
         && request.resource.data.verified == profile().verified && stampedNow('createdAt')
@@ -155,7 +168,7 @@ service cloud.firestore {
           || (resource.data.status == 'in_progress' && request.resource.data.status in ['completed','cancelled']);
       }
       allow read: if party() || admin();
-      allow create: if active() && request.resource.data.keys().hasOnly(['id','serviceId','serviceTitle','category','categoryIcon','vendorName','vendorPhone','vendorInitial','vendorVerified','customerName','customerPhone','date','time','notes','extraData','price','district','status','createdAt','updatedAt','buyerId','sellerId','statusHistory'])
+      allow create: if active() && switchedOn('bookingsOpen') && request.resource.data.keys().hasOnly(['id','serviceId','serviceTitle','category','categoryIcon','vendorName','vendorPhone','vendorInitial','vendorVerified','customerName','customerPhone','date','time','notes','extraData','price','district','status','createdAt','updatedAt','buyerId','sellerId','statusHistory'])
         && request.resource.data.id == id && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.sellerId != request.auth.uid && request.resource.data.sellerId == bookingService().sellerId
         && get(/databases/$(database)/documents/users/$(request.resource.data.sellerId)).data.get('status','active') != 'suspended'
@@ -245,7 +258,7 @@ service cloud.firestore {
           && short(data,'imageUrl',2000) && (data.get('imageUrl','') == '' || data.imageUrl.matches('https://.*'));
       }
       allow read: if true;
-      allow create: if active() && request.resource.data.authorId == request.auth.uid
+      allow create: if active() && switchedOn('postingOpen') && request.resource.data.authorId == request.auth.uid
         && request.resource.data.keys().hasOnly(['authorId','authorName','authorInitial','authorRole','category','title','description','price','imageUrl','likes','comments','shares','createdAt'])
         && request.resource.data.authorName == myName() && request.resource.data.authorRole == (profile().role == 'seller' ? 'seller' : 'buyer')
         && validPost(added()) && short(added(),'authorInitial',10) && stampedNow('createdAt')

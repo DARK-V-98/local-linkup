@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/firestore/admin";
 import { useState } from "react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { toast } from "sonner";
@@ -57,9 +58,11 @@ export default function AdminCategories() {
     try {
       if (editing) {
         await update(editing.id, { ...form, name });
+        logAdmin("Updated category", name);
         toast.success("Category updated.");
       } else {
         await add({ ...form, name });
+        logAdmin("Added category", name);
         toast.success(`"${name}" is now available to sellers.`);
       }
       setShowForm(false);
@@ -75,6 +78,7 @@ export default function AdminCategories() {
   const toggleActive = async (cat: AdminCategory) => {
     try {
       await update(cat.id, { active: !cat.active });
+      logAdmin(cat.active ? "Hid category" : "Activated category", cat.name);
       toast.success(`"${cat.name}" ${cat.active ? "hidden from sellers" : "activated"}.`);
     } catch {
       toast.error("Could not update the category.");
@@ -88,6 +92,7 @@ export default function AdminCategories() {
     }
     try {
       await remove(cat.id);
+      logAdmin("Deleted category", cat.name);
       toast.success(`"${cat.name}" deleted.`);
     } catch {
       toast.error("Could not delete the category.");

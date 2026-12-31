@@ -1,7 +1,8 @@
 import { getUser } from "@/lib/auth";
+import { adminAction } from "@/lib/firestore/admin";
 import { auth, db, isFirebaseConfigured, storage } from "@/lib/firebase";
 import { validateUpload } from "@/lib/validation";
-import { addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { ref, uploadBytes } from "firebase/storage";
 export type SubmissionKind = "contact" | "overseas" | "emergency" | "newsletter" | "account_deletion" | "account_deactivation";
@@ -94,23 +95,25 @@ export async function reviewVerification(uid: string, status: "approved" | "reje
     const application = await getDoc(doc(db, "verifications", uid));
     if (!application.exists() || !application.data().documents?.length)
         throw new Error("This seller has not submitted verification documents.");
-    const batch = writeBatch(db);
-    batch.update(doc(db, "verifications", uid), { status, notes, reviewedAt: serverTimestamp() });
-    batch.update(doc(db, "users", uid), { verified: status === "approved", updatedAt: serverTimestamp() });
-    await batch.commit();
+    const profile = await getDoc(doc(db, "users", uid));
+    await adminAction(status === "approved" ? "Approved verification" : "Rejected verification", String(profile.data()?.name ?? uid), notes, batch => {
+        batch.update(doc(db, "verifications", uid), { status, notes, reviewedAt: serverTimestamp() });
+        batch.update(doc(db, "users", uid), { verified: status === "approved", updatedAt: serverTimestamp() });
+    });
 }
-export const defaultSettings = { siteName: "Needlyy", supportEmail: "support@needlyy.lk", supportPhone: "", whatsappNumber: "", legalName: "", registrationNo: "", businessAddress: "", facebookUrl: "", instagramUrl: "", xUrl: "", linkedinUrl: "", registrationOpen: true, newSellerApplications: true };
+export const defaultSettings = { siteName: "Needlyy", supportEmail: "support@needlyy.lk", supportPhone: "", whatsappNumber: "", legalName: "", registrationNo: "", businessAddress: "", facebookUrl: "", instagramUrl: "", xUrl: "", linkedinUrl: "", announcement: "", registrationOpen: true, newSellerApplications: true, bookingsOpen: true, postingOpen: true };
 export type PlatformSettings = typeof defaultSettings;
 export async function getPlatformSettings(): Promise<PlatformSettings> {
     const snap = await getDoc(doc(db, "settings", "platform"));
     return { ...defaultSettings, ...snap.data() };
 }
-export async function savePlatformSettings(settings: PlatformSettings) {
+export async function savePlatformSettings(settings: PlatformSettings, changed: string[] = []) {
     if (!settings.siteName.trim() || settings.siteName.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail))
         throw new Error("Check the platform name and support email.");
     if (settings.whatsappNumber && !/^\+?\d{10,15}$/.test(settings.whatsappNumber))
         throw new Error("Use an international WhatsApp number with 10–15 digits.");
     for (const url of [settings.facebookUrl, settings.instagramUrl, settings.xUrl, settings.linkedinUrl])
         if (url && !/^https:\/\/\S+$/.test(url)) throw new Error("Social links must start with https://");
-    await setDoc(doc(db, "settings", "platform"), settings);
+    if (settings.announcement.length > 300) throw new Error("Keep the announcement under 300 characters.");
+    await adminAction("Changed settings", "Website settings", changed.join(", "), batch => batch.set(doc(db, "settings", "platform"), settings));
 }

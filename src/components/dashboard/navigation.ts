@@ -1,4 +1,4 @@
-import { BarChart3,Briefcase,CircleAlert,CreditCard,FileBarChart,Heart,Home,Layers,MessageSquare,Settings,ShieldCheck,ShoppingBag,Store,Tags,Users,Wallet,type LucideIcon } from "lucide-react";
+import { BarChart3,Briefcase,CircleAlert,CreditCard,FileBarChart,FileText,Heart,History,Home,Layers,MessageSquare,Settings,ShieldCheck,ShoppingBag,Store,Tags,Users,Wallet,type LucideIcon } from "lucide-react";
 export type WorkspaceRole = "buyer" | "seller" | "admin" | "hotel";
 export interface WorkspaceLink { label: string; to: string; Icon: LucideIcon; group: string; }
 export const WORKSPACE_NAV: Record<WorkspaceRole, WorkspaceLink[]> = {
@@ -45,7 +45,9 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, WorkspaceLink[]> = {
     { label: "Sellers", to: "/admin/sellers", Icon: Store, group: "Marketplace" },
     { label: "Services", to: "/admin/services", Icon: Layers, group: "Marketplace" },
     { label: "Categories", to: "/admin/categories", Icon: Tags, group: "Marketplace" },
+    { label: "Content", to: "/admin/content", Icon: FileText, group: "Marketplace" },
     { label: "Reports", to: "/admin/reports", Icon: FileBarChart, group: "Management" },
+    { label: "Activity log", to: "/admin/activity", Icon: History, group: "Management" },
     { label: "Settings", to: "/admin/settings", Icon: Settings, group: "Management" },
   ],
 };

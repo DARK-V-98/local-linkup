@@ -4,7 +4,7 @@ import { isFirebaseConfigured } from "@/lib/firebase";
 import { subscribeToAllBookings } from "@/lib/firestore/bookings";
 import { tsToIso } from "@/lib/firestore/normalize";
 import { subscribeToAllServices,type FirestoreService } from "@/lib/firestore/services";
-import { setUserStatus } from "@/lib/firestore/users";
+import { setUserStatus } from "@/lib/firestore/admin";
 import { reviewVerification } from "@/lib/firestore/workflows";
 import { formatPrice } from "@/lib/format";
 import { type StoredBooking,type StoredService } from "@/lib/store";
@@ -125,7 +125,7 @@ export default function AdminSellers() {
     if (!seller?.id) return;
     const next = seller.status === "active" ? "suspended" : "active";
     try {
-      await setUserStatus(seller.id, next);
+      await setUserStatus({ id: seller.id, name: seller.name }, next);
       toast.success(`${seller.name} ${next === "active" ? "activated" : "suspended"}.`);
     } catch {
       toast.error("Could not update this seller.");

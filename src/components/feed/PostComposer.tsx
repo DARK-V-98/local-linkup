@@ -1,3 +1,4 @@
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { useLang } from "@/lib/lang";
 import { useCategories } from "@/hooks/useCategories";
 import { getUser } from "@/lib/auth";
@@ -17,6 +18,7 @@ export default function PostComposer() {
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const { postingOpen } = usePlatformSettings();
   const [submitting, setSubmitting] = useState(false);
 
   const initial = user?.name.charAt(0).toUpperCase() ?? null;
@@ -24,6 +26,7 @@ export default function PostComposer() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !desc.trim()) return;
+    if (!postingOpen) { toast.error("New posts are paused right now. Please try again later."); return; }
     if (!user) {
       toast.error("Please sign in to publish a post.");
       return;

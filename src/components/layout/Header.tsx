@@ -67,7 +67,7 @@ function timeAgo(iso: string) {
 /** Site-wide top navigation. */
 export default function Header() {
   const navigate = useNavigate();
-  const { siteName } = usePlatformSettings();
+  const { siteName, announcement } = usePlatformSettings();
   const { pathname } = useLocation();
   const [user, setUserState] = useState<AuthUser | null>(() => getUser());
   const { lang, tr } = useLang();
@@ -142,6 +142,8 @@ export default function Header() {
     `whitespace-nowrap ${navSize} font-medium transition hover:text-primary ${isActive ? "text-green-700" : "text-slate-800"}`;
 
   return (
+    <>
+    {announcement && <p role="status" className="bg-slate-900 px-4 py-2.5 text-center text-sm font-medium text-white break-words">{announcement}</p>}
     <header className="sticky top-0 z-50 bg-white border-b border-slate-200">
       <div className={`mx-auto flex items-center gap-4 xl:gap-6 h-[68px] px-4 md:px-6 ${onBrowse ? "" : "max-w-[1240px]"}`}>
         <Link to="/" className="flex items-center gap-2 shrink-0 font-display text-[22px] font-semibold tracking-tight text-slate-900">
@@ -324,5 +326,6 @@ export default function Header() {
         </nav>
       )}
     </header>
+    </>
   );
 }

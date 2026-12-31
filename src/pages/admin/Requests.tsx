@@ -1,5 +1,6 @@
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { subscribeToSubmissions, updateSubmission, type Submission } from "@/lib/firestore/workflows";
+import { logAdmin } from "@/lib/firestore/admin";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 export default function Requests() {
@@ -13,6 +14,7 @@ export default function Requests() {
         setBusy(true);
         try {
             await updateSubmission(row.id, status, notes[row.id] ?? row.notes ?? "");
+            logAdmin("Updated support request", `${row.kind.replace(/_/g, " ")} from ${row.authorName}`, status.replace(/_/g, " "));
             toast.success("Request updated.");
         }
         catch {

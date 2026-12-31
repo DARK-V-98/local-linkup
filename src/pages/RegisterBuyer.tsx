@@ -1,5 +1,6 @@
 import { useLang } from "@/lib/lang";
 import AuthShell from "@/components/auth/AuthShell";
+import GoogleIcon from "@/components/auth/GoogleIcon";
 import { signInWithGoogle,signUpBuyer } from "@/lib/auth";
 import { FormEvent,useState } from "react";
 import { Link,useNavigate } from "react-router-dom";
@@ -120,7 +121,7 @@ export default function RegisterBuyer() {
         >
           {googleLoading
             ? <i className="fas fa-spinner fa-spin" />
-            : <i className="fab fa-google text-secondary" />}
+            : <GoogleIcon />}
           {tr("Continue with Google")}
         </button>
       </form>

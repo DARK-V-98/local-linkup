@@ -73,3 +73,32 @@ test("feed posts and comments carry the real account name",async()=>{const post=
 test("sending and reading messages works, but counters and previews cannot be abused",async()=>{const convo={buyerId:"buyer",sellerId:"seller",serviceId:"service",participants:["buyer","seller"],buyerName:"Test User",sellerName:"Test User",serviceName:service.title,lastMessage:"",lastAt:serverTimestamp(),createdAt:serverTimestamp(),unreadBuyer:0,unreadSeller:0};const ref=doc(db("buyer"),"conversations","chat");await assertFails(setDoc(ref,{...convo,buyerName:"Needlyy Support"}));await assertSucceeds(setDoc(ref,convo));await assertSucceeds(updateDoc(ref,{lastMessage:"Hello",lastAt:serverTimestamp(),unreadSeller:increment(1)}));await assertFails(updateDoc(ref,{unreadSeller:9999}));await assertFails(updateDoc(ref,{lastMessage:"x".repeat(4001)}));await assertSucceeds(updateDoc(doc(db("seller"),"conversations","chat"),{unreadSeller:0}));});
 test("verification files must belong to the applicant",async()=>{const application={status:"pending",idType:"NIC",identityNumber:"991234567V",businessRegistration:"",documents:[{name:"idFront",path:"verifications/seller/a"},{name:"idBack",path:"verifications/seller/b"}],submittedAt:serverTimestamp()};const ref=doc(db("seller"),"verifications","seller");await assertFails(setDoc(ref,{...application,documents:[application.documents[0],{name:"idBack",path:"verifications/other/b"}]}));await assertSucceeds(setDoc(ref,application));});
 test("support requests cannot use another person's email",async()=>assertFails(setDoc(doc(db("buyer"),"submissions","fake"),{kind:"contact",authorId:"buyer",authorName:"Test User",email:"victim@example.com",payload:{message:"Help"},status:"open",createdAt:serverTimestamp()})));
+
+// ── Admin console ────────────────────────────────────────────────────────────
+const owner=()=>db("owner","tikfese@gmail.com",true);
+const log=(uid,over={})=>({actorId:uid,actorName:"Test User",action:"Changed role",target:"Someone",detail:"",createdAt:serverTimestamp(),...over});
+test("the owner can give and remove the admin role with a log entry, and nobody else can",async()=>{
+ await seed(d=>setDoc(doc(d,"users","owner"),user("buyer",{email:"tikfese@gmail.com"})));
+ const change=(database,uid,role)=>{const batch=writeBatch(database);batch.update(doc(database,"users","buyer"),{role,updatedAt:serverTimestamp()});batch.set(doc(collection(database,"adminLogs")),log(uid));return batch.commit();};
+ await assertSucceeds(change(owner(),"owner","admin"));await assertSucceeds(getDocs(collection(db("buyer"),"users")));
+ await assertSucceeds(change(owner(),"owner","buyer"));await assertFails(getDocs(collection(db("buyer"),"users")));
+ await assertFails(change(owner(),"owner","developer"));
+ for(const uid of ["admin","seller","buyer"])await assertFails(change(db(uid),uid,"admin"));
+});
+test("the activity log is admin only, truthful and permanent",async()=>{
+ const ref=doc(db("admin"),"adminLogs","entry");await assertSucceeds(setDoc(ref,log("admin")));
+ await assertFails(updateDoc(ref,{action:"Nothing"}));await assertFails(deleteDoc(ref));await assertFails(getDoc(doc(db("seller"),"adminLogs","entry")));
+ for(const [uid,data] of [["seller",log("seller")],["admin",log("other")],["admin",log("admin",{actorName:"Someone Else"})],["admin",log("admin",{createdAt:new Date("2020-01-01")})]])await assertFails(setDoc(doc(db(uid),"adminLogs","bad"),data));
+});
+test("pause switches stop new bookings and posts",async()=>{
+ const post={authorId:"buyer",authorName:"Test User",authorInitial:"T",authorRole:"buyer",category:"General",title:"Hello",description:"A post",likes:0,shares:0,comments:0,createdAt:serverTimestamp()};
+ const make=id=>[()=>setDoc(doc(db("buyer"),"bookings",id),{...booking,id}),()=>setDoc(doc(db("buyer"),"feedPosts",id),post),()=>setDoc(doc(db("buyer"),"jobRequests",id),{...job,createdAt:serverTimestamp()})];
+ await assertFails(setDoc(doc(db("seller"),"settings","platform"),{bookingsOpen:true}));
+ await assertSucceeds(setDoc(doc(db("admin"),"settings","platform"),{bookingsOpen:false,postingOpen:false}));for(const run of make("paused"))await assertFails(run());
+ await assertSucceeds(setDoc(doc(db("admin"),"settings","platform"),{bookingsOpen:true,postingOpen:true}));for(const run of make("open"))await assertSucceeds(run());
+});
+test("admins can remove posts, comments, reviews and job requests",async()=>{
+ await seed(async d=>{await setDoc(doc(d,"feedPosts","p"),{authorId:"buyer"});await setDoc(doc(d,"feedPosts","p","comments","c"),{authorId:"buyer"});await setDoc(doc(d,"reviews","r"),{buyerId:"buyer",sellerId:"seller"});await setDoc(doc(d,"jobRequests","j"),{authorId:"buyer",status:"open"});await setDoc(doc(d,"jobRequests","j","private","contact"),{phone:"1"});});
+ const remove=uid=>{const d=db(uid);const batch=writeBatch(d);for(const path of ["feedPosts/p/comments/c","feedPosts/p","reviews/r","jobRequests/j/private/contact","jobRequests/j"])batch.delete(doc(d,path));return batch.commit();};
+ await assertFails(remove("other"));await assertSucceeds(updateDoc(doc(db("admin"),"jobRequests","j"),{status:"closed"}));await assertSucceeds(remove("admin"));
+});

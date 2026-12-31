@@ -1,7 +1,7 @@
 import { useLang } from "@/lib/lang";
 import { SL_DISTRICTS } from "@/data/catalog";
 import { nearestDistrict } from "@/data/districts";
-import { LocateFixed, MapPin, Search } from "lucide-react";
+import { ChevronDown, LocateFixed, MapPin, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -66,10 +66,11 @@ export default function ServiceSearch({ variant = "bar", className = "" }: { var
           aria-label={tr("District")}
           value={district}
           onChange={(e) => setDistrict(e.target.value)}
-          className={`bg-transparent text-base sm:text-sm outline-none min-w-0 flex-1 ${hero ? "" : "w-24 sm:w-28"}`}
+          className={`appearance-none border-0 bg-transparent pr-5 text-base sm:text-sm text-slate-800 outline-none min-w-0 flex-1 cursor-pointer ${hero ? "" : "w-24 sm:w-28"}`}
         >
           {SL_DISTRICTS.map((d) => <option key={d} value={d}>{d === "All Districts" ? tr("All Sri Lanka") : d}</option>)}
         </select>
+        <ChevronDown size={15} aria-hidden="true" className="-ml-5 shrink-0 pointer-events-none text-slate-500" />
         <button type="button" onClick={detect} disabled={locating} title={tr("Use my location")} aria-label={tr("Use my location")} className={`${hero ? "grid" : "hidden sm:grid"} place-items-center w-8 h-8 rounded-md text-slate-500 hover:text-primary disabled:animate-pulse shrink-0`}>
           <LocateFixed size={16} />
         </button>

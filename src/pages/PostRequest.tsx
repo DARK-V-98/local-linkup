@@ -1,3 +1,4 @@
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { useLang } from "@/lib/lang";
 import AppShell from "@/components/layout/AppShell";
 import WhatsAppButton from "@/components/WhatsAppButton";
@@ -45,6 +46,7 @@ export default function PostRequest() {
     budgetMax: "", district: "", urgency: "flexible" as "flexible" | "this_week" | "urgent",
     name: "", phone: "", email: "",
   });
+  const { postingOpen } = usePlatformSettings();
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -70,6 +72,7 @@ export default function PostRequest() {
       return;
     }
 
+    if (!postingOpen) { toast.error("New posts are paused right now. Please try again later."); return; }
     const user = getUser();
     if (!user) { toast.error("Please sign in to post a job."); return; }
     setSubmitting(true);

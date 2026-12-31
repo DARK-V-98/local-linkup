@@ -1,3 +1,4 @@
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import AppShell from "@/components/layout/AppShell";
 import ServiceImage from "@/components/ServiceImage";
 import { useSaved } from "@/hooks/useSaved";
@@ -86,6 +87,7 @@ export default function ServiceDetail() {
   const [extras, setExtras] = useState<Record<string, string>>({});
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const { bookingsOpen } = usePlatformSettings();
   const [showConfirm, setShowConfirm] = useState(false);
 
   if (loading) {
@@ -114,6 +116,7 @@ export default function ServiceDetail() {
 
   const validateAndConfirm = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!bookingsOpen) { toast.error("New bookings are paused right now. Please try again later."); return; }
     if (!getUser()) { navigate("/login?redirect=" + encodeURIComponent(`/service/${service.id}${urgent ? `?urgent=${searchParams.get("urgent")}` : ""}`)); return; }
     if (getUser()?.id === service.sellerId) { toast.error("You cannot book your own service."); return; }
     if (date && date < new Date().toLocaleDateString("en-CA")) { toast.error("Choose today or a future date."); return; }

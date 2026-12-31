@@ -136,20 +136,3 @@ export function subscribeToUsers(
     (err) => onError?.(err)
   );
 }
-
-export async function setUserStatus(
-  uid: string,
-  status: NonNullable<UserProfile["status"]>
-): Promise<void> {
-  await updateDoc(doc(db, USERS_COL, uid), {
-    status,
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function setUserVerified(uid: string, verified: boolean): Promise<void> {
-  await updateDoc(doc(db, USERS_COL, uid), {
-    verified,
-    updatedAt: serverTimestamp(),
-  });
-}

@@ -1,9 +1,12 @@
-﻿import { useState, useEffect } from "react";
+import { db } from "@/lib/firebase";
+import { adminAction } from "@/lib/firestore/admin";
+import { doc, serverTimestamp } from "firebase/firestore";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { toast } from "sonner";
 import { isFirebaseConfigured } from "@/lib/firebase";
-import { subscribeToAllServices, updateFirestoreService, type FirestoreService } from "@/lib/firestore/services";
+import { subscribeToAllServices, type FirestoreService } from "@/lib/firestore/services";
 import { tsToIso } from "@/lib/firestore/normalize";
 
 const adminSidebarItems = [
@@ -110,7 +113,8 @@ export default function AdminServices() {
       // draft — either way they drop out of the public status=="active" query.
       // `moderation` stops the seller from simply publishing the listing again.
       const stored = status === "flagged" ? "paused" : status === "removed" ? "draft" : status;
-      await updateFirestoreService(id, { status: stored, moderation: status === "flagged" || status === "removed" ? status : "none" });
+      await adminAction(`Set service to ${status}`, services.find((s) => s.id === id)?.title ?? id, "", (batch) =>
+        batch.update(doc(db, "services", id), { status: stored, moderation: status === "flagged" || status === "removed" ? status : "none", updatedAt: serverTimestamp() }));
       toast.success(`Service ${status}.`);
     } catch {
       toast.error("Could not update this listing.");

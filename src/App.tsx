@@ -62,6 +62,8 @@ const BuyerPayments = lazy(() => import("./pages/dashboard/buyer/BuyerPayments.t
 const SavedSellers = lazy(() => import("./pages/dashboard/buyer/SavedSellers.tsx"));
 const SellerInbox = lazy(() => import("./pages/dashboard/seller/SellerInbox.tsx"));
 const AdminRequests = lazy(() => import("./pages/admin/Requests.tsx"));
+const AdminContent = lazy(() => import("./pages/admin/Content.tsx"));
+const AdminActivity = lazy(() => import("./pages/admin/Activity.tsx"));
 const AdminReports = lazy(() => import("./pages/admin/Reports.tsx"));
 const SellerAnalytics = lazy(() => import("./pages/admin/Reports.tsx").then(module => ({ default: module.SellerAnalytics })));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
@@ -143,6 +145,8 @@ const App = () => (
               <Route path="/dashboard/seller/inbox" element={seller(<SellerInbox />)} />
               <Route path="/dashboard/buyer/inbox" element={buyer(<SellerInbox perspective="buyer" />)} />
               <Route path="/admin/requests" element={admin(<AdminRequests />)} />
+              <Route path="/admin/content" element={admin(<AdminContent />)} />
+              <Route path="/admin/activity" element={admin(<AdminActivity />)} />
               <Route path="/admin/reports" element={admin(<AdminReports />)} />
               <Route path="/dashboard/seller/analytics" element={seller(<SellerAnalytics />)} />
               <Route path="/role-selection" element={<RoleSelection />} />

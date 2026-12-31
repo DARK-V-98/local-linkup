@@ -1,3 +1,4 @@
+import { adminAction } from "@/lib/firestore/admin";
 import { db } from "@/lib/firebase";
 import {
 addDoc,
@@ -70,10 +71,8 @@ export async function setDisputeStatus(
   status: DisputeStatus,
   resolution?: string
 ): Promise<void> {
-  await updateDoc(doc(db, DISPUTES_COL, id), {
-    status,
-    ...(resolution ? { resolution } : {}),
-  });
+  await adminAction(status === "resolved" ? "Resolved dispute" : "Closed dispute", id, resolution ?? "", (batch) =>
+    batch.update(doc(db, DISPUTES_COL, id), { status, ...(resolution ? { resolution } : {}) }));
 }
 
 export function subscribeToDisputes(
