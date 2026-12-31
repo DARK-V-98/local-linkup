@@ -105,7 +105,7 @@ export default function BuyerOrders() {
         <div className="space-y-4">
           {displayed.map((b) => {
             const cfg = STATUS_CONFIG[b.status];
-            const whatsappMsg = encodeURIComponent(`Hi ${b.vendorName}, I'm following up on my Needly booking (${b.id}) for ${b.serviceTitle} on ${b.date}.`);
+            const whatsappMsg = encodeURIComponent(`Hi ${b.vendorName}, I'm following up on my Needlyy booking (${b.id}) for ${b.serviceTitle} on ${b.date}.`);
             return (
               <div key={b.id} className="bg-white border border-slate-200 rounded-3xl p-5 hover:border-primary/30 transition">
                 <div className="flex flex-col sm:flex-row sm:items-start gap-4">

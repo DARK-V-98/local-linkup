@@ -4,7 +4,7 @@ import ServiceSearch from "@/components/ServiceSearch";
 import ServicesMenu from "@/components/layout/ServicesMenu";
 import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { AuthUser,getUser,signOutFirebase } from "@/lib/auth";
-import { LANG_LABELS,Lang,getLang,setLang } from "@/lib/lang";
+import { LANG_LABELS,Lang,setLang,useLang } from "@/lib/lang";
 import { markNotificationsRead } from "@/lib/notifications";
 import { Bell,ChevronDown,Menu,X } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
@@ -70,7 +70,7 @@ export default function Header() {
   const { siteName } = usePlatformSettings();
   const { pathname } = useLocation();
   const [user, setUserState] = useState<AuthUser | null>(() => getUser());
-  const [lang, setLangState] = useState<Lang>(() => getLang());
+  const { lang, tr } = useLang();
   const [showServices, setShowServices] = useState(false);
   const [showMobile, setShowMobile] = useState(false);
   const [showLang, setShowLang] = useState(false);
@@ -120,7 +120,6 @@ export default function Header() {
 
   const pickLang = (l: Lang) => {
     setLang(l);
-    setLangState(l);
     setShowLang(false);
   };
 
@@ -137,8 +136,10 @@ export default function Header() {
   const dashboardLink = user ? ROLE_DASHBOARD[user.role] ?? "/" : "/login";
   const quickLinks = user ? ROLE_QUICK_LINKS[user.role] ?? [] : [];
   const canBecomeProvider = !user || user.role === "buyer";
+  // Sinhala and Tamil labels are wider than English ones.
+  const navSize = lang === "en" ? "text-sm" : "text-[13px]";
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap text-sm font-medium transition hover:text-primary ${isActive ? "text-green-700" : "text-slate-800"}`;
+    `whitespace-nowrap ${navSize} font-medium transition hover:text-primary ${isActive ? "text-green-700" : "text-slate-800"}`;
 
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-slate-200">
@@ -149,20 +150,20 @@ export default function Header() {
 
         {onBrowse && <ServiceSearch className="hidden xl:flex flex-1 min-w-[340px] max-w-[470px]" />}
 
-        <nav aria-label="Main" className="hidden lg:flex items-center gap-4 xl:gap-6">
+        <nav aria-label="Main" className={`hidden items-center ${lang === "en" ? "lg:flex gap-3 xl:gap-6" : "xl:flex gap-4"}`}>
           <div className="relative" ref={servicesRef}>
             <button
               type="button"
               aria-expanded={showServices}
               onClick={() => setShowServices((v) => !v)}
-              className={`inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium transition hover:text-primary ${showServices || onBrowse ? "text-green-700" : "text-slate-800"}`}
+              className={`inline-flex items-center gap-1 whitespace-nowrap ${navSize} font-medium transition hover:text-primary ${showServices || onBrowse ? "text-green-700" : "text-slate-800"}`}
             >
-              Browse Services <ChevronDown size={15} className={`transition ${showServices ? "rotate-180" : ""}`} />
+              {tr("Browse Services")} <ChevronDown size={15} className={`transition ${showServices ? "rotate-180" : ""}`} />
             </button>
             {showServices && <div className="absolute left-0 top-full pt-4 -ml-40"><ServicesMenu onNavigate={() => setShowServices(false)} /></div>}
           </div>
-          {NAV.map((item) => <NavLink key={item.to} to={item.to} className={(s) => `${navClass(s)} ${onBrowse && item.hideOnBrowse ? "xl:hidden 2xl:inline" : ""}`}>{item.label}</NavLink>)}
-          {canBecomeProvider && <NavLink to="/register/seller" className={navClass}>Become a Provider</NavLink>}
+          {NAV.filter((item) => lang !== "ta" || item.to !== "/overseas").map((item) => <NavLink key={item.to} to={item.to} className={(s) => `${navClass(s)} ${onBrowse && item.hideOnBrowse ? "xl:hidden 2xl:inline" : ""}`}>{tr(item.label)}</NavLink>)}
+          {canBecomeProvider && <NavLink to="/register/seller" className={navClass}>{tr("Become a Provider")}</NavLink>}
         </nav>
 
         <div className="flex items-center gap-2 ml-auto shrink-0">
@@ -199,7 +200,7 @@ export default function Header() {
               <button
                 onClick={() => setShowNotifs((v) => !v)}
                 className="relative w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 grid place-items-center transition"
-                aria-label="Notifications"
+                aria-label={tr("Notifications")}
               >
                 <Bell size={18} className="text-slate-600" />
                 {unread > 0 && (
@@ -211,16 +212,16 @@ export default function Header() {
               {showNotifs && (
                 <div className="absolute right-0 top-full mt-3 w-80 max-w-[calc(100vw-32px)] bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                    <span className="font-black text-slate-900 text-sm">Notifications</span>
+                    <span className="font-black text-slate-900 text-sm">{tr("Notifications")}</span>
                     {unread > 0 && (
                       <button onClick={markAllRead} className="text-[11px] font-bold text-primary hover:underline">
-                        Mark all read
+                        {tr("Mark all read")}
                       </button>
                     )}
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-50">
                     {notifs.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-slate-400 text-xs font-semibold">No notifications yet</div>
+                      <div className="px-4 py-8 text-center text-slate-400 text-xs font-semibold">{tr("No notifications yet")}</div>
                     ) : (
                       notifs.map((n) => {
                         const cfg = TYPE_ICON[n.type] ?? TYPE_ICON.message;
@@ -276,49 +277,49 @@ export default function Header() {
                       onClick={() => setShowUserMenu(false)}
                       className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <i className="fas fa-gauge-high w-4 text-slate-400" /> Dashboard
+                      <i className="fas fa-gauge-high w-4 text-slate-400" /> {tr("Dashboard")}
                     </Link>
                     {quickLinks.slice(1).map((item) => (
-                      <Link key={item.to} to={item.to} onClick={() => setShowUserMenu(false)} className="block px-4 py-2.5 pl-11 text-sm font-semibold text-slate-700 hover:bg-slate-50">{item.label}</Link>
+                      <Link key={item.to} to={item.to} onClick={() => setShowUserMenu(false)} className="block px-4 py-2.5 pl-11 text-sm font-semibold text-slate-700 hover:bg-slate-50">{tr(item.label)}</Link>
                     ))}
                     <Link
                       to={`/dashboard/${user.role === "seller" ? "seller" : "buyer"}/settings`}
                       onClick={() => setShowUserMenu(false)}
                       className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <i className="fas fa-gear w-4 text-slate-400" /> Settings
+                      <i className="fas fa-gear w-4 text-slate-400" /> {tr("Settings")}
                     </Link>
                     <div className="h-px bg-slate-100 my-1" />
                     <button
                       onClick={handleSignOut}
                       className="flex items-center gap-3 px-4 py-2.5 w-full text-left text-sm font-semibold text-red-600 hover:bg-red-50"
                     >
-                      <i className="fas fa-right-from-bracket w-4" /> Sign Out
+                      <i className="fas fa-right-from-bracket w-4" /> {tr("Sign Out")}
                     </button>
                   </div>
                 )}
               </div>
             ) : (
-              <Link to="/login" className="hidden sm:grid h-10 px-3 place-items-center text-sm font-medium text-slate-900 hover:text-primary whitespace-nowrap">Sign In</Link>
+              <Link to="/login" className="hidden sm:grid h-10 px-3 place-items-center text-sm font-medium text-slate-900 hover:text-primary whitespace-nowrap">{tr("Sign In")}</Link>
             )}
-            <Link to="/post-request" className="hidden sm:grid h-10 px-4 place-items-center rounded-sm bg-secondary hover:bg-blue-700 text-white text-sm font-semibold whitespace-nowrap transition">Post a Task</Link>
-            <button type="button" className="lg:hidden grid place-items-center w-11 h-11 -mr-2 text-slate-800" aria-expanded={showMobile} aria-label={showMobile ? "Close menu" : "Open menu"} onClick={() => setShowMobile((v) => !v)}>
+            <Link to="/post-request" className="hidden sm:grid h-10 px-4 place-items-center rounded-sm bg-secondary hover:bg-blue-700 text-white text-sm font-semibold whitespace-nowrap transition">{tr("Post a Task")}</Link>
+            <button type="button" className={`${lang === "en" ? "lg:hidden" : "xl:hidden"} grid place-items-center w-11 h-11 -mr-2 text-slate-800`} aria-expanded={showMobile} aria-label={tr(showMobile ? "Close menu" : "Open menu")} onClick={() => setShowMobile((v) => !v)}>
               {showMobile ? <X size={24} /> : <Menu size={24} />}
             </button>
         </div>
       </div>
 
       {showMobile && (
-        <nav aria-label="Mobile menu" className="lg:hidden absolute inset-x-0 top-full bg-white border-b border-slate-200 shadow-xl px-4 py-3 max-h-[calc(100dvh-140px)] overflow-y-auto">
+        <nav aria-label="Mobile menu" className={`${lang === "en" ? "lg:hidden" : "xl:hidden"} absolute inset-x-0 top-full bg-white border-b border-slate-200 shadow-xl px-4 py-3 max-h-[calc(100dvh-140px)] overflow-y-auto`}>
           {[{ to: "/browse", label: "Browse Services" }, ...NAV, ...(canBecomeProvider ? [{ to: "/register/seller", label: "Become a Provider" }] : []), { to: "/pricing", label: "Provider Plans" }, { to: "/about", label: "About" }, { to: "/contact", label: "Contact" }].map((item) => (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => `block py-3 text-base font-medium border-b border-slate-100 ${isActive ? "text-green-700" : "text-slate-800"}`}>{item.label}</NavLink>
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => `block py-3 text-base font-medium border-b border-slate-100 ${isActive ? "text-green-700" : "text-slate-800"}`}>{tr(item.label)}</NavLink>
           ))}
           <div className="flex gap-2 py-4">
             {(Object.keys(LANG_LABELS) as Lang[]).map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => pickLang(l)} className={`h-11 px-4 rounded-sm border text-sm font-medium ${lang === l ? "border-primary text-green-700" : "border-slate-200 text-slate-600"}`}>{LANG_LABELS[l]}</button>)}
           </div>
           <div className="grid grid-cols-2 gap-2 pb-2 sm:hidden">
-            <Link to={user ? dashboardLink : "/login"} className="grid h-12 place-items-center rounded-sm border border-slate-300 text-sm font-semibold">{user ? "Dashboard" : "Sign In"}</Link>
-            <Link to="/post-request" className="grid h-12 place-items-center rounded-sm bg-secondary text-white text-sm font-semibold">Post a Task</Link>
+            <Link to={user ? dashboardLink : "/login"} className="grid h-12 place-items-center rounded-sm border border-slate-300 text-sm font-semibold">{tr(user ? "Dashboard" : "Sign In")}</Link>
+            <Link to="/post-request" className="grid h-12 place-items-center rounded-sm bg-secondary text-white text-sm font-semibold">{tr("Post a Task")}</Link>
           </div>
         </nav>
       )}

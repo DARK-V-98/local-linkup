@@ -1,3 +1,4 @@
+import { fixCategoryName } from "@/lib/categoryNames";
 import { useAuth } from "@/hooks/useAuth";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import {
@@ -64,7 +65,7 @@ function toView(r: FSJobRequest): JobRequestView {
     id: r.id,
     authorId:r.authorId,
     title: r.title,
-    category: r.category,
+    category: fixCategoryName(r.category),
     categoryIcon: r.categoryIcon || "fa-tag",
     description: r.description,
     budget: r.budget,

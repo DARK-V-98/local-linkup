@@ -99,7 +99,7 @@ export async function reviewVerification(uid: string, status: "approved" | "reje
     batch.update(doc(db, "users", uid), { verified: status === "approved", updatedAt: serverTimestamp() });
     await batch.commit();
 }
-export const defaultSettings = { siteName: "Needlyy", supportEmail: "support@needlyy.lk", supportPhone: "", whatsappNumber: "", registrationOpen: true, newSellerApplications: true };
+export const defaultSettings = { siteName: "Needlyy", supportEmail: "support@needlyy.lk", supportPhone: "", whatsappNumber: "", legalName: "", registrationNo: "", businessAddress: "", facebookUrl: "", instagramUrl: "", xUrl: "", linkedinUrl: "", registrationOpen: true, newSellerApplications: true };
 export type PlatformSettings = typeof defaultSettings;
 export async function getPlatformSettings(): Promise<PlatformSettings> {
     const snap = await getDoc(doc(db, "settings", "platform"));
@@ -110,5 +110,7 @@ export async function savePlatformSettings(settings: PlatformSettings) {
         throw new Error("Check the platform name and support email.");
     if (settings.whatsappNumber && !/^\+?\d{10,15}$/.test(settings.whatsappNumber))
         throw new Error("Use an international WhatsApp number with 10–15 digits.");
+    for (const url of [settings.facebookUrl, settings.instagramUrl, settings.xUrl, settings.linkedinUrl])
+        if (url && !/^https:\/\/\S+$/.test(url)) throw new Error("Social links must start with https://");
     await setDoc(doc(db, "settings", "platform"), settings);
 }

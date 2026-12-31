@@ -18,7 +18,7 @@ export default function About() {
               <span className="text-gradient-brand">local talent.</span>
             </h1>
             <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto">
-              Needlyy is the island's most trusted marketplace, built to connect thousands of skilled professionals with buyers who value quality and reliability.
+              Needlyy is a Sri Lankan marketplace, built to connect skilled professionals with buyers who value quality and reliability.
             </p>
           </div>
         </section>
@@ -47,10 +47,10 @@ export default function About() {
             </div>
             <div className="grid sm:grid-cols-2 gap-6">
               {[
-                { icon: "fa-shield-halved", title: "Trust First", desc: "Every seller is verified by our team." },
-                { icon: "fa-bolt", title: "Instant Access", desc: "Book in seconds, chat in real-time." },
-                { icon: "fa-lock", title: "Secure Escrow", desc: "We hold funds until the job is done." },
-                { icon: "fa-face-smile", title: "Satisfaction", desc: "Rated 4.9/5 by 18,000+ users." },
+                { icon: "fa-shield-halved", title: "Trust First", desc: "Sellers with a badge have had their documents reviewed by our team." },
+                { icon: "fa-bolt", title: "Easy Booking", desc: "Send a booking request and message sellers in one place." },
+                { icon: "fa-lock", title: "Protected Payments", desc: "Online payments are held until you confirm the job is done." },
+                { icon: "fa-face-smile", title: "Honest Reviews", desc: "Leave feedback after a job to help the next customer." },
               ].map((f) => (
                 <div key={f.title} className="bg-card border border-border rounded-2xl p-6 hover:shadow-soft transition">
                   <span className="grid place-items-center w-10 h-10 rounded-xl bg-primary/10 text-primary mb-4">
@@ -64,39 +64,13 @@ export default function About() {
           </div>
         </section>
 
-        {/* Team / Stats */}
-        <section className="bg-slate-900 py-24 relative overflow-hidden">
-          <div className="container mx-auto relative">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <h2 className="text-3xl md:text-5xl font-black text-white tracking-tight">The numbers that define us</h2>
-              <p className="mt-4 text-slate-400">Growing faster every day with the support of our incredible community.</p>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-              {[
-                { label: "Active Sellers", value: "2.5K+", icon: "fa-users" },
-                { label: "Completed Tasks", value: "18K+", icon: "fa-check-double" },
-                { label: "Monthly Users", value: "50K+", icon: "fa-chart-line" },
-                { label: "Cities Covered", value: "25+", icon: "fa-map-location-dot" },
-              ].map((s) => (
-                <div key={s.label} className="text-center">
-                  <div className="inline-grid place-items-center w-14 h-14 rounded-2xl bg-white/5 text-primary-glow mb-4">
-                    <i className={`fas ${s.icon} text-xl`} />
-                  </div>
-                  <div className="text-4xl font-black text-white">{s.value}</div>
-                  <div className="text-sm font-semibold text-slate-400 mt-1 uppercase tracking-wider">{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* CTA */}
         <section className="container mx-auto py-24">
           <div className="bg-gradient-brand rounded-[3rem] p-12 md:p-20 text-center text-primary-foreground shadow-glow relative overflow-hidden">
             <div className="relative">
               <h2 className="text-4xl md:text-6xl font-black tracking-tight leading-tight">Be part of the journey.</h2>
               <p className="mt-6 text-lg opacity-90 max-w-xl mx-auto">
-                Join thousands of Sri Lankans who are changing the way they work and hire.
+                Join the Sri Lankans who are changing the way they work and hire.
               </p>
               <div className="flex flex-wrap justify-center gap-4 mt-10">
                 <Link to="/role-selection?mode=register" className="bg-white text-primary px-8 py-4 rounded-full font-bold shadow-soft hover:scale-105 transition">

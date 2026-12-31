@@ -71,7 +71,7 @@ export default function ServiceDetail() {
 
   usePageTitle(
     service ? `${service.title} by ${service.seller}` : "Service Detail",
-    service && !urgent ? `Book ${service.title} by ${service.seller} on Needlyy. Starting from ${service.price > 0 ? `Rs. ${service.price.toLocaleString()}` : "negotiable"}. Verified seller in ${service.location}.` : undefined
+    service && !urgent ? `Book ${service.title} by ${service.seller} on Needlyy. Starting from ${service.price > 0 ? `Rs. ${service.price.toLocaleString()}` : "negotiable"}. ${service.sellerVerified ? "Verified seller" : "Seller"} in ${service.location}.` : undefined
   );
 
   const {isSaved,toggle}=useSaved();
@@ -297,31 +297,25 @@ export default function ServiceDetail() {
                   </div>
                   <p className="text-sm text-muted-foreground mt-1">{service.sellerBio}</p>
                   <div className="flex flex-wrap gap-4 mt-3 text-xs text-muted-foreground font-semibold">
-                    <span><i className="fas fa-briefcase mr-1 text-primary" />{service.sellerJobs} jobs done</span>
-                    <span><i className="fas fa-calendar mr-1 text-primary" />Member since {service.sellerMember}</span>
                     <span><i className="fas fa-location-dot mr-1 text-primary" />{service.location}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-border text-center">
+              <div className="grid grid-cols-2 gap-4 mt-6 pt-6 border-t border-border text-center">
                 <div>
-                  <div className="text-xl font-black">{service.rating.toFixed(1)}</div>
+                  <div className="text-xl font-black">{service.reviews ? service.rating.toFixed(1) : "New"}</div>
                   <div className="text-xs text-muted-foreground font-semibold mt-0.5">Rating</div>
                 </div>
                 <div>
                   <div className="text-xl font-black">{service.reviews}</div>
                   <div className="text-xs text-muted-foreground font-semibold mt-0.5">Reviews</div>
                 </div>
-                <div>
-                  <div className="text-xl font-black">{service.sellerJobs}</div>
-                  <div className="text-xs text-muted-foreground font-semibold mt-0.5">Completed</div>
-                </div>
               </div>
 
               {service.sellerPhone && (
                 <a
-                  href={`https://wa.me/${service.sellerPhone.replace(/\D/g, "")}?text=Hi, I found your service on Needly: ${service.title}`}
+                  href={`https://wa.me/${service.sellerPhone.replace(/\D/g, "")}?text=Hi, I found your service on Needlyy: ${service.title}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-5 w-full flex items-center justify-center gap-2 bg-[#25D366] text-white py-3 rounded-2xl font-bold hover:bg-[#20ba5a] transition"
@@ -392,7 +386,7 @@ export default function ServiceDetail() {
                   {[
                     { icon: "fa-shield-halved", text: "Secure booking — your data is protected" },
                     { icon: "fa-rotate-left", text: "Confirm cancellation terms with the seller before booking" },
-                    { icon: "fa-headset", text: "Needly support if anything goes wrong" },
+                    { icon: "fa-headset", text: "Needlyy support if anything goes wrong" },
                   ].map((b) => (
                     <div key={b.text} className="flex items-start gap-2.5 text-xs text-muted-foreground">
                       <i className={`fas ${b.icon} text-primary mt-0.5 w-4 text-center`} />

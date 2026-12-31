@@ -1,3 +1,4 @@
+import { fixCategoryName } from "@/lib/categoryNames";
 import type { FeedPost } from "@/data/feed";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { subscribeToFeed,type FSPost } from "@/lib/firestore/feed";
@@ -40,7 +41,7 @@ function toFeedPost(p: FSPost): FeedPost {
     role: p.authorRole === "seller" ? "Individual Seller" : "Business",
     verified: false,
     location: "",
-    category: p.category,
+    category: fixCategoryName(p.category),
     categoryIcon: "fa-tag",
     postedAt: new Date(tsToIso(p.createdAt)),
     title: p.title,

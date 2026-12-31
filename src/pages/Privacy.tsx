@@ -1,10 +1,11 @@
 import LegalShell from "@/components/layout/LegalShell";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { LEGAL } from "@/lib/legal";
 import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function Privacy() {
   usePageTitle("Privacy Policy");
-  const owner = LEGAL.legalName || LEGAL.brandName;
+  const owner = usePlatformSettings().legalName || LEGAL.legalName || LEGAL.brandName;
   return (
     <LegalShell title="Privacy Policy" summary="What personal data we collect, why we use it, who we share it with and the rights you have under Sri Lanka's Personal Data Protection Act.">
       <h2>1. Who we are</h2>

@@ -306,7 +306,7 @@ export default function SellerOrders() {
                       <div className="flex flex-wrap gap-2">
                         <Link to={`/booking/confirm/${o.id}`} className="border rounded-xl px-4 py-2 font-bold text-xs text-primary">Payment & support details</Link>
                         <a
-                          href={`https://wa.me/${o.customerPhone.replace(/\D/g, "")}?text=Hi ${o.customerName}, this is regarding your Needly booking (${o.id}) for ${o.serviceTitle}.`}
+                          href={`https://wa.me/${o.customerPhone.replace(/\D/g, "")}?text=Hi ${o.customerName}, this is regarding your Needlyy booking (${o.id}) for ${o.serviceTitle}.`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-1.5 bg-[#25D366]/10 text-[#25D366] border border-[#25D366]/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-[#25D366]/20 transition"

@@ -1,3 +1,4 @@
+import { useLang } from "@/lib/lang";
 import { SL_DISTRICTS } from "@/data/catalog";
 import { nearestDistrict } from "@/data/districts";
 import { LocateFixed, MapPin, Search } from "lucide-react";
@@ -7,6 +8,7 @@ import { toast } from "sonner";
 
 /** Keyword + district search. `hero` is the large homepage version, `bar` the compact one. */
 export default function ServiceSearch({ variant = "bar", className = "" }: { variant?: "hero" | "bar"; className?: string }) {
+  const { tr } = useLang();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const urlQuery = params.get("q") ?? "";
@@ -51,30 +53,30 @@ export default function ServiceSearch({ variant = "bar", className = "" }: { var
       <label className={`flex flex-1 items-center gap-2.5 min-w-0 px-3 ${hero ? "h-11" : ""}`}>
         <Search size={17} className="text-slate-500 shrink-0" />
         <input
-          aria-label="What do you need done?"
+          aria-label={tr("What do you need done?")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={hero ? "What do you need done?" : "Search services"}
+          placeholder={tr(hero ? "What do you need done?" : "Search services")}
           className="w-full min-w-0 bg-transparent text-base sm:text-sm outline-none placeholder:text-slate-500"
         />
       </label>
       <div className={`flex items-center gap-1.5 min-w-0 px-3 border-slate-200 ${hero ? "h-11 border-t sm:border-t-0 sm:border-l" : "border-l"}`}>
         <MapPin size={17} className="text-slate-500 shrink-0" />
         <select
-          aria-label="District"
+          aria-label={tr("District")}
           value={district}
           onChange={(e) => setDistrict(e.target.value)}
           className={`bg-transparent text-base sm:text-sm outline-none min-w-0 flex-1 ${hero ? "" : "w-24 sm:w-28"}`}
         >
-          {SL_DISTRICTS.map((d) => <option key={d} value={d}>{d === "All Districts" ? "All Sri Lanka" : d}</option>)}
+          {SL_DISTRICTS.map((d) => <option key={d} value={d}>{d === "All Districts" ? tr("All Sri Lanka") : d}</option>)}
         </select>
-        <button type="button" onClick={detect} disabled={locating} title="Use my location" aria-label="Use my location" className={`${hero ? "grid" : "hidden sm:grid"} place-items-center w-8 h-8 rounded-md text-slate-500 hover:text-primary disabled:animate-pulse shrink-0`}>
+        <button type="button" onClick={detect} disabled={locating} title={tr("Use my location")} aria-label={tr("Use my location")} className={`${hero ? "grid" : "hidden sm:grid"} place-items-center w-8 h-8 rounded-md text-slate-500 hover:text-primary disabled:animate-pulse shrink-0`}>
           <LocateFixed size={16} />
         </button>
       </div>
       <button type="submit" className={`inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 transition shrink-0 ${hero ? "h-11 rounded-sm" : ""}`}>
         {hero && <Search size={16} />}
-        {hero ? "Search Services" : <><Search size={16} className="sm:hidden" /><span className="hidden sm:inline">Search</span></>}
+        {hero ? tr("Search Services") : <><Search size={16} className="sm:hidden" /><span className="hidden sm:inline">{tr("Search")}</span></>}
       </button>
     </form>
   );

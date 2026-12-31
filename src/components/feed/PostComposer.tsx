@@ -1,3 +1,4 @@
+import { useLang } from "@/lib/lang";
 import { useCategories } from "@/hooks/useCategories";
 import { getUser } from "@/lib/auth";
 import { isFirebaseConfigured } from "@/lib/firebase";
@@ -7,6 +8,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function PostComposer() {
+  const { tr } = useLang();
   const { categories } = useCategories();
   const user = getUser();
   const [open, setOpen] = useState(false);
@@ -14,6 +16,7 @@ export default function PostComposer() {
   const [desc, setDesc] = useState("");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const initial = user?.name.charAt(0).toUpperCase() ?? null;
@@ -38,6 +41,7 @@ export default function PostComposer() {
           title: title.trim(),
           description: desc.trim(),
           ...(price ? { price: Number(price) } : {}),
+          ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}),
         });
       } else { throw new Error("Publishing requires a database connection."); }
 
@@ -47,6 +51,7 @@ export default function PostComposer() {
       setDesc("");
       setCategory("");
       setPrice("");
+      setImageUrl("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not publish your post.");
     } finally {
@@ -72,7 +77,7 @@ export default function PostComposer() {
           <button
             onClick={() => setOpen(false)}
             className="w-8 h-8 rounded-full hover:bg-foreground/10 grid place-items-center text-muted-foreground transition shrink-0"
-            aria-label="Close"
+            aria-label={tr("Close")}
           >
             <i className="fas fa-xmark" />
           </button>
@@ -82,7 +87,7 @@ export default function PostComposer() {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Service title (e.g. Professional Logo Design)"
+            placeholder={tr("Service title (e.g. Professional Logo Design)")}
             className="w-full bg-muted rounded-lg px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:font-normal placeholder:text-muted-foreground/60"
             required
             maxLength={80}
@@ -91,7 +96,7 @@ export default function PostComposer() {
           <textarea
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
-            placeholder="Describe what you offer, your experience, and why buyers should choose you…"
+            placeholder={tr("Describe what you offer, your experience, and why buyers should choose you…")}
             rows={3}
             className="w-full bg-muted rounded-lg px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/60"
             required
@@ -105,7 +110,7 @@ export default function PostComposer() {
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full bg-muted rounded-lg px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none"
               >
-                <option value="">Category…</option>
+                <option value="">{tr("Category…")}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.name}>{c.name}</option>
                 ))}
@@ -125,21 +130,20 @@ export default function PostComposer() {
             </div>
           </div>
 
-          {/* Attachment bar + submit */}
-          <div className="flex items-center gap-1 pt-1">
-            <button
-              type="button"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-foreground/5 text-xs font-semibold text-muted-foreground transition"
-            >
-              <i className="fas fa-image text-emerald-500" /> Photo
-            </button>
-            <button
-              type="button"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-foreground/5 text-xs font-semibold text-muted-foreground transition"
-            >
-              <i className="fas fa-location-dot text-rose-500" /> Location
-            </button>
-            <div className="flex-1" />
+          <input
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            type="url"
+            pattern="https://.+"
+            title="A link that starts with https://"
+            maxLength={2000}
+            aria-label={tr("Photo link (optional)")}
+            placeholder={tr("Photo link (optional)")}
+            className="w-full bg-muted rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/60"
+          />
+          {/^https:\/\/\S+$/.test(imageUrl) && <img src={imageUrl} alt="" className="max-h-40 rounded-lg object-cover" />}
+
+          <div className="flex justify-end pt-1">
             <button
               disabled={submitting || !title.trim() || !desc.trim()}
               className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-green-700 transition disabled:opacity-50 flex items-center gap-2"
@@ -149,7 +153,7 @@ export default function PostComposer() {
               ) : (
                 <i className="fas fa-paper-plane text-xs" />
               )}
-              Post Now
+              {tr("Post Now")}
             </button>
           </div>
         </form>
@@ -169,38 +173,37 @@ export default function PostComposer() {
             onClick={handleOpen}
             className="flex-1 min-w-0 text-left px-4 py-3 rounded-full bg-muted text-muted-foreground hover:bg-foreground/5 transition text-sm"
           >
-            Share a service you offer, {user.name.split(" ")[0]}…
+            {tr("Share a service you offer…")}
           </button>
         ) : (
           <Link
             to="/login"
             className="flex-1 min-w-0 text-left px-4 py-3 rounded-full bg-muted text-muted-foreground hover:bg-foreground/5 transition text-sm"
           >
-            Share a service you offer…
+            {tr("Share a service you offer…")}
           </Link>
         )}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-border">
+      <div className="mt-4 grid grid-cols-2 gap-2 pt-3 border-t border-border">
         {[
-          { icon: "fa-image", color: "text-emerald-500", label: "Photo" },
           { icon: "fa-tag", color: "text-blue-500", label: "Service" },
-          { icon: "fa-location-dot", color: "text-rose-500", label: "Location" },
+          { icon: "fa-image", color: "text-emerald-500", label: "Photo" },
         ].map((item) =>
           user ? (
             <button
-              key={item.label}
+              key={tr(item.label)}
               onClick={handleOpen}
               className="flex items-center justify-center gap-1 sm:gap-2 py-2 min-w-0 rounded-xl hover:bg-foreground/5 text-xs sm:text-sm font-semibold text-muted-foreground transition"
             >
-              <i className={`fas ${item.icon} ${item.color}`} /> {item.label}
+              <i className={`fas ${item.icon} ${item.color}`} /> {tr(item.label)}
             </button>
           ) : (
             <Link
-              key={item.label}
+              key={tr(item.label)}
               to="/login"
               className="flex items-center justify-center gap-1 sm:gap-2 py-2 min-w-0 rounded-xl hover:bg-foreground/5 text-xs sm:text-sm font-semibold text-muted-foreground transition"
             >
-              <i className={`fas ${item.icon} ${item.color}`} /> {item.label}
+              <i className={`fas ${item.icon} ${item.color}`} /> {tr(item.label)}
             </Link>
           )
         )}

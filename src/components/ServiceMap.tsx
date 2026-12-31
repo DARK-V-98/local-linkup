@@ -1,3 +1,4 @@
+import { useLang } from "@/lib/lang";
 import type { ServiceListing } from "@/data/catalog";
 import { DISTRICT_COORDS } from "@/data/districts";
 import { formatPrice } from "@/lib/format";
@@ -19,6 +20,7 @@ function el(tag: string, className: string, text = "") {
 
 /** Real map with one pin per district that has matching services. */
 export default function ServiceMap({ services, onSearchArea }: { services: ServiceListing[]; onSearchArea: (districts: string[]) => void }) {
+  const { tr } = useLang();
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const pinsRef = useRef<L.LayerGroup | null>(null);
@@ -84,9 +86,9 @@ export default function ServiceMap({ services, onSearchArea }: { services: Servi
     <div className="relative isolate h-full w-full bg-slate-100">
       <div ref={boxRef} className="h-full w-full" aria-label="Map of services by district" />
       <button type="button" onClick={searchArea} className="absolute z-[1000] top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 h-10 px-4 rounded-full bg-white border border-slate-200 shadow-md text-sm font-semibold text-slate-800 hover:text-primary whitespace-nowrap">
-        <Search size={16} /> Search this area
+        <Search size={16} /> {tr("Search this area")}
       </button>
-      <p className="absolute z-[1000] bottom-6 left-3 rounded-md bg-white/95 px-2.5 py-1.5 text-xs text-slate-600">Pins show districts, not exact addresses</p>
+      <p className="absolute z-[1000] bottom-6 left-3 rounded-md bg-white/95 px-2.5 py-1.5 text-xs text-slate-600">{tr("Pins show districts, not exact addresses")}</p>
     </div>
   );
 }

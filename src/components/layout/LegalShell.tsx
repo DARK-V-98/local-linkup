@@ -10,7 +10,10 @@ import { NavLink } from "react-router-dom";
  * is applied here so individual pages stay readable as legal text.
  */
 export default function LegalShell({ title, summary, children }: { title: string; summary?: string; children: ReactNode }) {
-  const { supportEmail, supportPhone } = usePlatformSettings();
+  const { supportEmail, supportPhone, ...settings } = usePlatformSettings();
+  const legalName = settings.legalName || LEGAL.legalName;
+  const registrationNo = settings.registrationNo || LEGAL.registrationNo;
+  const address = settings.businessAddress || LEGAL.address;
   const email = supportEmail || LEGAL.email;
   const phone = supportPhone || LEGAL.phone;
   return (
@@ -48,9 +51,9 @@ export default function LegalShell({ title, summary, children }: { title: string
             <section className="mt-12 rounded-2xl border border-border bg-muted/40 p-6">
               <h2>Contact us</h2>
               <ul className="!list-none !pl-0">
-                {LEGAL.legalName && <li><strong>Business:</strong> {LEGAL.legalName}</li>}
-                {LEGAL.registrationNo && <li><strong>Business Registration No.:</strong> {LEGAL.registrationNo}</li>}
-                {LEGAL.address && <li><strong>Address:</strong> {LEGAL.address}</li>}
+                {legalName && <li><strong>Business:</strong> {legalName}</li>}
+                {registrationNo && <li><strong>Business Registration No.:</strong> {registrationNo}</li>}
+                {address && <li><strong>Address:</strong> {address}</li>}
                 <li><strong>Email:</strong> <a href={`mailto:${email}`}>{email}</a></li>
                 {phone && <li><strong>Phone:</strong> <a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a></li>}
                 <li><strong>Online:</strong> <a href="/contact">Contact & Support form</a></li>

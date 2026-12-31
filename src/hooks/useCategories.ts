@@ -1,3 +1,4 @@
+import { fixCategoryName } from "@/lib/categoryNames";
 import {
 DEFAULT_CATEGORIES,
 type AdminCategory
@@ -152,7 +153,7 @@ export function useCategories(options: UseCategoriesOptions = {}) {
 function normalizeCategory(doc: FirestoreCategory): AdminCategory {
   return {
     id: doc.id,
-    name: doc.name,
+    name: fixCategoryName(doc.name),
     icon: doc.icon,
     description: doc.description ?? "",
     order: doc.order ?? 0,

@@ -1,3 +1,4 @@
+import { fixCategoryName } from "@/lib/categoryNames";
 import { db } from "@/lib/firebase";
 import type { StoredService } from "@/lib/store";
 import {
@@ -100,7 +101,7 @@ export async function fetchCategoryCounts(): Promise<Record<string, number>> {
   const q = query(collection(db, SERVICES_COL), where("status", "==", "active"));
   const snap = await getDocs(q);
   return snap.docs.reduce<Record<string, number>>((acc, d) => {
-    const category = (d.data() as FirestoreService).category;
+    const category = fixCategoryName((d.data() as FirestoreService).category ?? "");
     if (category) acc[category] = (acc[category] ?? 0) + 1;
     return acc;
   }, {});

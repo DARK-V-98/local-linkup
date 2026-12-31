@@ -1,3 +1,4 @@
+import { fixCategoryName } from "@/lib/categoryNames";
 import type { ServiceListing } from "@/data/catalog";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { tsToIso } from "@/lib/firestore/normalize";
@@ -100,7 +101,7 @@ function toServiceListing(s: FirestoreService): ServiceListing {
   return {
     id: s.id,
     title: s.title,
-    category: s.category,
+    category: fixCategoryName(s.category),
     categoryIcon: (s.categoryIcon ?? "fa-star").replace(/^fas\s+/, ""),
     seller: s.sellerName ?? "Seller",
     sellerInitial: (s.sellerName ?? "S").charAt(0).toUpperCase(),

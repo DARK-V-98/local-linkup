@@ -1,18 +1,21 @@
 import LegalShell from "@/components/layout/LegalShell";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { LEGAL } from "@/lib/legal";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { Link } from "react-router-dom";
 
 export default function Terms() {
   usePageTitle("Terms & Conditions");
-  const owner = LEGAL.legalName || LEGAL.brandName;
+  const settings = usePlatformSettings();
+  const registrationNo = settings.registrationNo || LEGAL.registrationNo;
+  const owner = settings.legalName || LEGAL.legalName || LEGAL.brandName;
   return (
     <LegalShell title="Terms & Conditions" summary={`The rules for using ${LEGAL.brandName}, booking services and paying through the platform.`}>
       <h2>1. About these terms</h2>
       <p>
         These Terms & Conditions ("Terms") govern your use of the {LEGAL.brandName} website at {LEGAL.website}, our mobile
         experience and related services (together, the "Platform"), operated by <strong>{owner}</strong>
-        {LEGAL.registrationNo && <>, a business registered in Sri Lanka under registration number {LEGAL.registrationNo}</>}
+        {registrationNo && <>, a business registered in Sri Lanka under registration number {registrationNo}</>}
         {" "}("{LEGAL.brandName}", "we", "us").
       </p>
       <p>

@@ -53,7 +53,7 @@ export default function VendorProfile() {
   const rated = vendorServices.filter((s) => s.reviews > 0);
   const avgRating = rated.length ? rated.reduce((a, s) => a + s.rating, 0) / rated.length : 0;
   const totalReviews = vendorServices.reduce((a, s) => a + s.reviews, 0);
-  const whatsappMsg = encodeURIComponent(`Hi ${vendor.seller}, I found your profile on Needly and I'm interested in your services.`);
+  const whatsappMsg = encodeURIComponent(`Hi ${vendor.seller}, I found your profile on Needlyy and I'm interested in your services.`);
 
   const ratingCounts = [5, 4, 3, 2, 1].map((star) => ({
     star,
@@ -94,34 +94,21 @@ export default function VendorProfile() {
                       <i className="fas fa-shield-halved text-[10px]" /> Verified Seller
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-600 text-xs font-bold px-3 py-1.5 rounded-full border border-emerald-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Available
-                  </span>
                 </div>
 
                 <p className="text-muted-foreground mb-4 max-w-xl">{vendor.sellerBio}</p>
 
                 <div className="flex flex-wrap gap-5 text-sm">
                   <span className="flex items-center gap-1.5 font-semibold">
-                    <StarRating rating={avgRating} />
-                    <span className="font-black">{avgRating.toFixed(1)}</span>
-                    <span className="text-muted-foreground">({totalReviews} reviews)</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-muted-foreground font-semibold">
-                    <i className="fas fa-briefcase text-primary text-xs" />
-                    {vendor.sellerJobs} jobs completed
-                  </span>
-                  <span className="flex items-center gap-1.5 text-muted-foreground font-semibold">
-                    <i className="fas fa-calendar text-primary text-xs" />
-                    Member since {vendor.sellerMember}
+                    {totalReviews > 0 ? <>
+                      <StarRating rating={avgRating} />
+                      <span className="font-black">{avgRating.toFixed(1)}</span>
+                      <span className="text-muted-foreground">({totalReviews} {totalReviews === 1 ? "review" : "reviews"})</span>
+                    </> : <span className="text-muted-foreground">No reviews yet</span>}
                   </span>
                   <span className="flex items-center gap-1.5 text-muted-foreground font-semibold">
                     <i className="fas fa-location-dot text-primary text-xs" />
                     {vendor.location}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-muted-foreground font-semibold">
-                    <i className="fas fa-clock text-primary text-xs" />
-                    Responds within 1 hour
                   </span>
                 </div>
               </div>
@@ -245,11 +232,9 @@ export default function VendorProfile() {
               <h3 className="font-black mb-5">Seller Stats</h3>
               <div className="space-y-4">
                 {[
-                  { label: "Average Rating", val: `${avgRating.toFixed(1)} / 5.0`, icon: "fa-star", color: "text-amber-500" },
-                  { label: "Total Jobs", val: vendor.sellerJobs?.toString() ?? "–", icon: "fa-briefcase", color: "text-primary" },
+                  { label: "Average Rating", val: totalReviews > 0 ? `${avgRating.toFixed(1)} / 5.0` : "No reviews yet", icon: "fa-star", color: "text-amber-500" },
                   { label: "Total Reviews", val: totalReviews.toString(), icon: "fa-comments", color: "text-violet-500" },
                   { label: "Services Listed", val: vendorServices.length.toString(), icon: "fa-list", color: "text-emerald-500" },
-                  { label: "Response Time", val: "< 1 hour", icon: "fa-clock", color: "text-blue-500" },
                 ].map((s) => (
                   <div key={s.label} className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-sm text-muted-foreground font-semibold">
@@ -266,11 +251,8 @@ export default function VendorProfile() {
               <h3 className="font-black mb-4">Trust & Safety</h3>
               <div className="space-y-3">
                 {[
-                  { done: vendor.sellerVerified, label: "Identity Verified" },
-                  { done: true, label: "Phone Verified" },
-                  { done: vendor.sellerVerified, label: "Background Checked" },
-                  { done: (vendor.sellerJobs ?? 0) > 10, label: "10+ Jobs Completed" },
-                  { done: avgRating >= 4.5, label: "Top Rated Seller" },
+                  { done: vendor.sellerVerified, label: vendor.sellerVerified ? "Documents reviewed by Needlyy" : "Documents not reviewed yet" },
+                  { done: avgRating >= 4.5, label: "Rated 4.5 or higher" },
                 ].map((t) => (
                   <div key={t.label} className="flex items-center gap-2.5 text-sm">
                     <i className={`fas ${t.done ? "fa-circle-check text-emerald-500" : "fa-circle text-slate-300"} text-sm`} />
@@ -280,27 +262,11 @@ export default function VendorProfile() {
               </div>
             </div>
 
-            {/* Availability */}
-            <div className="bg-card border border-border rounded-3xl p-6">
-              <h3 className="font-black mb-4">Availability</h3>
-              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-muted-foreground">
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
-                  <div key={d} className="flex flex-col items-center gap-1">
-                    <span>{d}</span>
-                    <span className={`w-6 h-6 rounded-full grid place-items-center text-[9px] ${i < 5 ? "bg-emerald-100 text-emerald-600" : "bg-slate-100 text-slate-400"}`}>
-                      {i < 5 ? <i className="fas fa-check" /> : <i className="fas fa-xmark" />}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-3 text-center">Available Mon–Fri, 8am–8pm</p>
-            </div>
-
             {/* CTA */}
             <div className="bg-slate-900 text-white rounded-3xl p-6 relative overflow-hidden">
               <div className="relative">
                 <i className="fas fa-shield-halved text-primary text-2xl mb-3" />
-                <h4 className="font-bold">Needly Protection</h4>
+                <h4 className="font-bold">Needlyy Protection</h4>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">Online payments are held until you confirm the job is done.</p>
                 <Link to={`/service/${vendorServices[0]?.id}`} className="mt-4 block text-center bg-gradient-brand text-primary-foreground py-3 rounded-2xl font-bold text-sm shadow-glow hover:scale-105 transition">
                   Book Now

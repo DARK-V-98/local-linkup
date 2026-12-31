@@ -83,7 +83,7 @@ const PACKAGES = [
 
 const HOW_IT_WORKS = [
   { step: 1, icon: "fa-file-signature", color: "from-blue-500 to-indigo-600", title: "You Enroll Online", desc: "Fill in your property or family details. Takes 5 minutes. We assign a verified local agent to your account." },
-  { step: 2, icon: "fa-user-check", color: "from-violet-500 to-purple-600", title: "Your Agent Gets to Work", desc: "Your dedicated Needly agent visits monthly, records everything, pays bills, and coordinates all necessary services." },
+  { step: 2, icon: "fa-user-check", color: "from-violet-500 to-purple-600", title: "Your Agent Gets to Work", desc: "Your dedicated Needlyy agent visits monthly, records everything, pays bills, and coordinates all necessary services." },
   { step: 3, icon: "fa-mobile-screen", color: "from-emerald-500 to-teal-600", title: "You Stay Informed", desc: "Receive monthly video reports, condition summaries, and instant WhatsApp alerts — straight to your phone wherever you are in the world." },
 ];
 
@@ -307,7 +307,7 @@ export default function Overseas() {
                 { icon: "fa-whatsapp fab", title: "WhatsApp-First Communication", desc: "We don't send emails you forget to check. Everything comes to your WhatsApp — instantly, clearly." },
                 { icon: "fa-rupee-sign", title: "Pay in Local Currency", desc: "Pay in Sri Lankan Rupees from overseas via bank transfer, card, or PayHere. No USD conversion needed." },
                 { icon: "fa-headset", title: "Human Support Team", desc: "A real person is always available. Not a bot. If there's a problem, a human fixes it — same day." },
-                { icon: "fa-shield-halved", title: "Needly Guarantee", desc: "If we don't deliver your monthly report on time, the month is free. No excuses, no delays." },
+                { icon: "fa-shield-halved", title: "Needlyy Guarantee", desc: "If we don't deliver your monthly report on time, the month is free. No excuses, no delays." },
               ].map((item) => (
                 <div key={item.title} className="flex items-start gap-4 p-5 bg-card border border-border rounded-2xl hover:border-primary/30 transition">
                   <span className="grid place-items-center w-11 h-11 rounded-xl bg-primary/10 text-primary shrink-0">

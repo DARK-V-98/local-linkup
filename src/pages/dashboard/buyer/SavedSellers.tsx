@@ -23,7 +23,6 @@ interface SavedSeller {
   district: string;
   rating: number;
   reviews: number;
-  orders: number;
   verified: boolean;
   topRated: boolean;
   price: string;
@@ -65,7 +64,6 @@ export default function SavedSellers() {
         district: sv.district,
         rating: sv.rating,
         reviews: sv.reviews,
-        orders: sv.sellerJobs ?? 0,
         verified: Boolean(sv.sellerVerified),
         topRated: sv.rating >= 4.8 && sv.reviews > 0,
         price: `From ${formatPrice(sv.price)}`,
@@ -130,7 +128,6 @@ export default function SavedSellers() {
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-xs font-bold text-amber-500"><i className="fas fa-star text-[10px] mr-0.5" />{seller.rating}</span>
                       <span className="text-[11px] text-slate-400">({seller.reviews} reviews)</span>
-                      <span className="text-[11px] text-slate-400">· {seller.orders} orders</span>
                     </div>
                   </div>
                   <button onClick={() => remove(seller.id)} className="w-8 h-8 rounded-full bg-rose-50 text-rose-400 hover:bg-rose-100 transition grid place-items-center shrink-0" title="Remove">

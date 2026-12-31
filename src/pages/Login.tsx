@@ -1,3 +1,4 @@
+import { useLang } from "@/lib/lang";
 import AuthShell from "@/components/auth/AuthShell";
 import { signInWithFirebase,signInWithGoogle } from "@/lib/auth";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -14,6 +15,7 @@ const ROLE_DEST: Record<string, string> = {
 };
 
 export default function Login() {
+  const { lang, tr } = useLang();
   usePageTitle("Sign In");
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -76,14 +78,14 @@ export default function Login() {
   return (
     <AuthShell
       maxWidth="max-w-md"
-      eyebrow={<><i className="fas fa-lock" /> Secure Access</>}
-      title={<>Welcome <span className="text-gradient-brand">back.</span></>}
-      subtitle="Sign in to manage your bookings and connect with sellers."
+      eyebrow={<><i className="fas fa-lock" /> {tr("Secure Access")}</>}
+      title={lang === "en" ? <>Welcome <span className="text-gradient-brand">back.</span></> : tr("Welcome back.")}
+      subtitle={tr("Sign in to manage your bookings and connect with sellers.")}
       footer={
         <>
-          Don't have an account?{" "}
+          {tr("Don't have an account?")}{" "}
           <Link to="/role-selection?mode=register" className="font-bold text-foreground hover:text-primary">
-            Sign up free
+            {tr("Sign up free")}
           </Link>
         </>
       }
@@ -91,7 +93,7 @@ export default function Login() {
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Email */}
         <div className="space-y-2">
-          <label className="text-sm font-bold ml-1">Email</label>
+          <label className="text-sm font-bold ml-1">{tr("Email")}</label>
           <div className="relative">
             <i className="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm" />
             <input
@@ -108,9 +110,9 @@ export default function Login() {
         {/* Password */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-bold ml-1">Password</label>
+            <label className="text-sm font-bold ml-1">{tr("Password")}</label>
             <Link to="/forgot-password" className="text-xs font-bold text-primary hover:underline">
-              Forgot?
+              {tr("Forgot?")}
             </Link>
           </div>
           <div className="relative">
@@ -140,11 +142,11 @@ export default function Login() {
           className="w-full bg-gradient-brand text-primary-foreground py-3.5 rounded-full font-bold shadow-glow hover:scale-[1.01] active:scale-95 transition disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {loading ? <i className="fas fa-spinner fa-spin" /> : <i className="fas fa-right-to-bracket" />}
-          Sign In
+          {tr("Sign In")}
         </button>
 
         <div className="relative text-center text-xs text-muted-foreground">
-          <span className="bg-background px-3 relative z-10">or sign in with</span>
+          <span className="bg-background px-3 relative z-10">{tr("or sign in with")}</span>
           <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
         </div>
 
