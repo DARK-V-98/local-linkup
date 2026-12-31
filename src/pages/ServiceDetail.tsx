@@ -527,7 +527,6 @@ export default function ServiceDetail() {
 
               {/* Customer protection box */}
               <div className="bg-slate-900 text-white rounded-3xl p-6 relative overflow-hidden">
-                <div className="absolute inset-0 dot-pattern-light opacity-20" />
                 <div className="relative">
                   <i className="fas fa-shield-halved text-primary text-3xl mb-3" />
                   <h4 className="font-bold text-base">Booking support</h4>

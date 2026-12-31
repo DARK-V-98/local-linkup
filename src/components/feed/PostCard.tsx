@@ -42,11 +42,11 @@ export default function PostCard({ post }: Props) {
   const submitComment=async(e:React.FormEvent)=>{e.preventDefault();if(!user){toast.error("Sign in to comment.");return;}if(!draft.trim()||busy)return;setBusy(true);try{await addComment(post.id,{authorId:user.id,authorName:user.name,authorInitial:user.name.charAt(0),text:draft.trim()});setDraft("");}catch{toast.error("Could not save your comment.");}finally{setBusy(false);}};
 
   return (
-    <article id={post.id} className="bg-card border border-border rounded-3xl shadow-soft overflow-hidden">
+    <article id={post.id} className="bg-card border border-border rounded-xl overflow-hidden">
       {/* Header */}
       <header className="flex items-start justify-between p-5">
         <div className="flex items-start gap-3">
-          <div className="w-12 h-12 rounded-full bg-gradient-brand grid place-items-center text-primary-foreground font-bold text-lg">
+          <div className="w-12 h-12 rounded-full bg-primary grid place-items-center text-primary-foreground font-bold text-lg">
             {post.initial}
           </div>
           <div>
@@ -60,10 +60,10 @@ export default function PostCard({ post }: Props) {
               <span className="inline-flex items-center gap-1">
                 <i className={`fas ${post.categoryIcon}`} /> {post.role}
               </span>
-              <span>·</span>
-              <span className="inline-flex items-center gap-1">
-                <i className="fas fa-location-dot" /> {post.location}
-              </span>
+              {post.location && <>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1"><i className="fas fa-location-dot" /> {post.location}</span>
+              </>}
               <span>·</span>
               <span>{timeAgo(post.postedAt)}</span>
             </p>
@@ -76,6 +76,7 @@ export default function PostCard({ post }: Props) {
       <div className="px-5 pb-4">
         <h2 className="font-bold text-lg text-foreground mb-1">{post.title}</h2>
         <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line">{post.description}</p>
+        {post.image && <img src={post.image} alt="" loading="lazy" className="mt-3 max-h-80 rounded-lg object-cover" />}
         {post.tags.length > 0 && (
           <p className="mt-2 text-sm text-secondary font-semibold">{post.tags.join(" ")}</p>
         )}
@@ -85,7 +86,7 @@ export default function PostCard({ post }: Props) {
       {post.price !== undefined && (
         <div className="mx-5 mb-4 rounded-2xl border border-border bg-muted/40 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-brand grid place-items-center text-primary-foreground">
+            <div className="w-10 h-10 rounded-xl bg-primary grid place-items-center text-primary-foreground">
               <i className={`fas ${post.categoryIcon}`} />
             </div>
             <div>
@@ -95,7 +96,7 @@ export default function PostCard({ post }: Props) {
           </div>
           <button
             onClick={() => setContactOpen((o) => !o)}
-            className="hidden sm:inline-flex items-center gap-2 bg-gradient-brand text-primary-foreground px-4 py-2 rounded-full text-xs font-bold shadow-glow hover:scale-105 transition"
+            className="hidden sm:inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-xs font-bold hover:bg-green-700 transition"
           >
             <i className="fas fa-paper-plane" /> Contact
           </button>
@@ -105,7 +106,7 @@ export default function PostCard({ post }: Props) {
       {/* Stats row */}
       <div className="px-5 flex items-center justify-between text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-5 h-5 rounded-full bg-gradient-brand grid place-items-center text-primary-foreground text-[10px]">
+          <span className="w-5 h-5 rounded-full bg-primary grid place-items-center text-primary-foreground text-[10px]">
             <i className="fas fa-thumbs-up" />
           </span>
           {likes}
@@ -155,7 +156,7 @@ export default function PostCard({ post }: Props) {
               href={`https://wa.me/${post.contactWhatsapp.replace(/[^0-9]/g, "")}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500 text-white text-sm font-semibold hover:opacity-90"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold hover:opacity-90"
             >
               <i className="fab fa-whatsapp" /> WhatsApp
             </a>
@@ -163,7 +164,7 @@ export default function PostCard({ post }: Props) {
           {post.contactPhone && (
             <a
               href={`tel:${post.contactPhone}`}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary text-secondary-foreground text-sm font-semibold hover:opacity-90"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm font-semibold hover:opacity-90"
             >
               <i className="fas fa-phone" /> Call
             </a>
@@ -193,7 +194,7 @@ export default function PostCard({ post }: Props) {
           ))}
 
           <form onSubmit={submitComment} className="flex items-center gap-2 pt-1">
-            <div className="w-8 h-8 rounded-full bg-gradient-brand grid place-items-center text-primary-foreground text-sm font-bold">
+            <div className="w-8 h-8 rounded-full bg-primary grid place-items-center text-primary-foreground text-sm font-bold">
               <i className="fas fa-user text-xs" />
             </div>
             <div className="flex-1 relative">

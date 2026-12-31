@@ -3,11 +3,13 @@ import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { submitRequest } from "@/lib/firestore/workflows";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function Contact() {
   const {supportHref,supportPhone,supportEmail}=usePlatformSettings();
   usePageTitle("Contact & Support");
+  const prefill = (useLocation().state as { message?: string } | null)?.message ?? "";
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -20,8 +22,7 @@ export default function Contact() {
   return (
     <AppShell fullBleed>
       <div className="pb-10">
-        <section className="relative py-12 md:py-20 overflow-hidden bg-gradient-hero">
-          <div className="absolute inset-0 grid-overlay pointer-events-none opacity-40" />
+        <section className="relative py-12 md:py-20 overflow-hidden bg-white">
           <div className="container mx-auto relative grid lg:grid-cols-2 gap-16 items-center">
             <div>
               <span className="inline-flex items-center gap-2 bg-foreground/5 rounded-full px-4 py-1.5 text-xs font-bold text-foreground/70 mb-6">
@@ -55,7 +56,6 @@ export default function Contact() {
             </div>
 
             <div className="relative">
-              <div className="absolute -inset-4 bg-primary/10 blur-3xl rounded-[3rem] animate-pulse-glow" />
               <div className="relative bg-background/80 backdrop-blur-xl border border-border rounded-[2.5rem] p-8 md:p-12 shadow-glass">
                 <form onSubmit={handleSubmit} className="space-y-5">
                   <div className="grid sm:grid-cols-2 gap-5">
@@ -79,7 +79,7 @@ export default function Contact() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-bold ml-1">Message</label>
-                    <textarea name="message" maxLength={5000} required rows={5} placeholder="How can we help?" className="w-full bg-background border border-input rounded-2xl px-5 py-3.5 focus:outline-none focus:ring-2 focus:ring-ring transition resize-none" />
+                    <textarea name="message" defaultValue={prefill} maxLength={5000} required rows={5} placeholder="How can we help?" className="w-full bg-background border border-input rounded-2xl px-5 py-3.5 focus:outline-none focus:ring-2 focus:ring-ring transition resize-none" />
                   </div>
                   <button
                     disabled={loading}

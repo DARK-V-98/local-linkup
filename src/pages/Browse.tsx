@@ -1,76 +1,79 @@
-import { ChevronDown, LayoutGrid } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import ServiceImage from "@/components/ServiceImage";
+import ServiceSearch from "@/components/ServiceSearch";
 import WhatsAppButton from "@/components/WhatsAppButton";
-import { SL_DISTRICTS } from "@/data/catalog";
+import { Switch } from "@/components/ui/switch";
+import type { ServiceListing } from "@/data/catalog";
 import { useCategories } from "@/hooks/useCategories";
-import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { useSaved } from "@/hooks/useSaved";
 import { useServices } from "@/hooks/useServices";
 import { formatPrice } from "@/lib/format";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { useEffect,useState } from "react";
-import { Link,useSearchParams } from "react-router-dom";
+import { BadgeCheck, Heart, SlidersHorizontal, Star, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
-const ITEMS_PER_PAGE = 9;
+const ServiceMap = lazy(() => import("@/components/ServiceMap"));
+
+const ITEMS_PER_PAGE = 10;
+const MAX_PRICE = 200000;
 const SERVICE_TYPES = ["All Types", "Fixed Price", "Hourly Service", "Booking Service", "Local Service", "Online Service"];
 const SORT_OPTIONS = [
-  { value: "relevant", label: "Most Relevant" },
-  { value: "newest", label: "Newest First" },
-  { value: "price_asc", label: "Price: Low to High" },
-  { value: "price_desc", label: "Price: High to Low" },
-  { value: "rating", label: "Highest Rated" },
+  { value: "relevant", label: "Most relevant" },
+  { value: "newest", label: "Newest first" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+  { value: "rating", label: "Highest rated" },
 ];
+const field = "h-11 w-full rounded-sm border border-slate-200 bg-white px-3 text-base sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary";
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "-");
 
 export default function Browse() {
-  const {supportHref,supportPhone,supportEmail}=usePlatformSettings();
-  usePageTitle("Browse Services", "Search and filter verified local professionals across Sri Lanka. Find the right service for you.");
-  const [searchParams] = useSearchParams();
+  usePageTitle("Browse Services", "Search and filter local professionals across Sri Lanka. Find the right service for you.");
+  const [params, setParams] = useSearchParams();
+  const search = params.get("q") ?? "";
+  const category = params.get("category") ?? "all";
+  const district = params.get("district") ?? "All Districts";
+
   const { categories } = useCategories({ withCounts: true });
-  const { services: allServices, loading: servicesLoading, error: servicesError } = useServices();
-  const [search, setSearch] = useState(searchParams.get("q") ?? "");
-  const [activeCategory, setActiveCategory] = useState(searchParams.get("category") ?? "all");
-  const [district, setDistrict] = useState(searchParams.get("district") ?? "All Districts");
+  const { services, loading, error } = useServices();
+  const { savedIds, toggle } = useSaved();
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [serviceType, setServiceType] = useState("All Types");
   const [minRating, setMinRating] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(200000);
+  const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
   const [sortBy, setSortBy] = useState("relevant");
+  const [area, setArea] = useState<string[] | null>(null);
   const [showFilters, setShowFilters] = useState(false);
-  const [showCategories, setShowCategories] = useState(false);
+  const [showMap, setShowMap] = useState(() => window.innerWidth >= 1024);
   const [page, setPage] = useState(1);
-  const {savedIds:savedSet,toggle}=useSaved();
 
-  const handleSave = (serviceId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    void toggle(serviceId).catch(()=>toast.error("Could not save the service."));
+  useEffect(() => { setPage(1); }, [search, category, district, verifiedOnly, serviceType, minRating, maxPrice, sortBy, area]);
+  useEffect(() => { setArea(null); }, [district]);
+
+  const setParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next);
   };
 
-  useEffect(() => {
-    const q = searchParams.get("q");
-    const cat = searchParams.get("category");
-    const dist = searchParams.get("district");
-    if (q) setSearch(q);
-    if (cat) setActiveCategory(cat);
-    if (dist) setDistrict(dist);
-    setPage(1);
-  }, [searchParams]);
+  const clearAll = () => {
+    setVerifiedOnly(false); setServiceType("All Types"); setMinRating(0); setMaxPrice(MAX_PRICE); setSortBy("relevant"); setArea(null);
+    setParams({});
+  };
 
-  // Reset to page 1 whenever any filter changes
-  useEffect(() => { setPage(1); }, [search, activeCategory, district, serviceType, minRating, maxPrice, sortBy]);
-
-  const filtered = allServices
-    .filter((s) => {
-      const q = search.toLowerCase();
-      const matchSearch = !q || s.title.toLowerCase().includes(q) || s.seller.toLowerCase().includes(q) || s.category.toLowerCase().includes(q) || (s.tags ?? []).some((t) => t.toLowerCase().includes(q));
-      const matchCat = activeCategory === "all" || s.category.toLowerCase().includes(activeCategory.toLowerCase());
-      const matchDistrict = district === "All Districts" || s.district === district || (district === "Online" && s.district === "Online");
-      const matchType = serviceType === "All Types" || s.type === serviceType;
-      const matchRating = s.rating >= minRating;
-      const matchPrice = s.price <= maxPrice;
-      return matchSearch && matchCat && matchDistrict && matchType && matchRating && matchPrice;
-    })
+  const q = search.toLowerCase();
+  // The map keeps showing every match, so "Search this area" only narrows the list.
+  const matching = services
+    .filter((s) =>
+      (!q || [s.title, s.seller, s.category, ...(s.tags ?? [])].some((text) => text.toLowerCase().includes(q))) &&
+      (category === "all" || s.category.toLowerCase().includes(category.toLowerCase())) &&
+      (district === "All Districts" || s.district === district) &&
+      (!verifiedOnly || s.sellerVerified) &&
+      (serviceType === "All Types" || s.type === serviceType) &&
+      s.rating >= minRating &&
+      (maxPrice >= MAX_PRICE || s.price <= maxPrice))
     .sort((a, b) => {
       if (sortBy === "newest") return b.postedAt.getTime() - a.postedAt.getTime();
       if (sortBy === "price_asc") return a.price - b.price;
@@ -78,332 +81,135 @@ export default function Browse() {
       if (sortBy === "rating") return b.rating - a.rating;
       return b.reviews - a.reviews;
     });
+  const filtered = area ? matching.filter((s) => area.includes(s.district)) : matching;
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
+  const panelFilters = [category !== "all", serviceType !== "All Types", minRating > 0, maxPrice < MAX_PRICE].filter(Boolean).length;
+  const anyFilter = panelFilters > 0 || verifiedOnly || sortBy !== "relevant" || !!search || district !== "All Districts" || !!area;
 
-  const activeFilterCount = [
-    district !== "All Districts",
-    serviceType !== "All Types",
-    minRating > 0,
-    maxPrice < 200000,
-  ].filter(Boolean).length;
+  const subject = category !== "all" ? `${category} ` : "";
+  const place = area ? "in this area" : district === "Online" ? "online" : `in ${district === "All Districts" ? "Sri Lanka" : district}`;
+  const title = loading ? "Finding services…" : `${filtered.length} ${subject}${filtered.length === 1 ? "service" : "services"} ${place}`;
+
+  const chip = (active: boolean) =>
+    `inline-flex items-center gap-2 h-10 px-4 rounded-full border text-sm font-medium whitespace-nowrap transition ${active ? "border-primary bg-primary/10 text-green-800" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`;
 
   return (
     <AppShell fullBleed>
-      <div className="px-4 md:px-8 pt-6 pb-2 max-w-[1500px]">
-        {/* Heading */}
-        <div className="mb-5">
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
-            Explore <span className="text-gradient-brand">Services</span>
+      <div className="border-b border-slate-200 bg-white px-4 md:px-6 py-4">
+        <ServiceSearch className="xl:hidden mb-4" />
+        <nav aria-label="Breadcrumb" className="text-sm text-slate-500"><Link to="/" className="hover:text-primary">Home</Link><span className="mx-2">/</span>Browse Services</nav>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-900 min-w-0 break-words" aria-live="polite">
+            {title}{search && <span className="font-normal text-slate-500"> for “{search}”</span>}
           </h1>
-          <p className="mt-1 text-slate-500 text-sm font-medium">Find the right professional across Sri Lanka.</p>
+          <label className="flex items-center gap-3 text-sm font-medium text-slate-800 min-h-11">List &amp; Map<Switch checked={showMap} onCheckedChange={setShowMap} aria-label="Show map" /></label>
         </div>
+      </div>
 
-        {/* Search + filter panel */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 md:p-5">
-          <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <i className="fas fa-magnifying-glass absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground text-sm" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search services, skills, or sellers..."
-                  className="w-full bg-background border border-border rounded-2xl pl-12 pr-5 py-4 shadow-glass focus:outline-none focus:ring-2 focus:ring-primary transition text-sm"
-                />
-              </div>
-
-              <select
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                className="bg-background border border-border rounded-2xl px-5 py-4 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-primary shadow-glass"
-              >
-                {SL_DISTRICTS.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-bold text-sm transition shadow-glass ${showFilters || activeFilterCount > 0 ? "bg-primary text-primary-foreground" : "bg-slate-900 text-white hover:bg-slate-800"}`}
-              >
-                <i className="fas fa-sliders text-sm" />
-                Filters
-                {activeFilterCount > 0 && (
-                  <span className="bg-white text-primary text-xs font-black w-5 h-5 rounded-full grid place-items-center">{activeFilterCount}</span>
-                )}
-              </button>
-            </div>
-
-            {/* Expandable filters */}
-            {showFilters && (
-              <div className="mt-4 bg-background/95 backdrop-blur border border-border rounded-2xl p-5 grid sm:grid-cols-2 md:grid-cols-4 gap-5 shadow-glass">
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground mb-2 block">Service Type</label>
-                  <select
-                    value={serviceType}
-                    onChange={(e) => setServiceType(e.target.value)}
-                    className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    {SERVICE_TYPES.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground mb-2 block">
-                    Minimum Rating: {minRating > 0 ? `${minRating}+` : "Any"}
-                  </label>
-                  <div className="flex gap-1.5 flex-wrap">
-                    {[0, 3.5, 4, 4.5, 5].map((r) => (
-                      <button
-                        key={r}
-                        onClick={() => setMinRating(r)}
-                        className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${minRating === r ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border hover:border-primary"}`}
-                      >
-                        {r === 0 ? "Any" : <><i className="fas fa-star text-amber-400" />{r}+</>}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground mb-2 block">
-                    Max Price: {maxPrice >= 200000 ? "Any" : `Rs. ${maxPrice.toLocaleString()}`}
-                  </label>
-                  <input
-                    type="range"
-                    min={1000}
-                    max={200000}
-                    step={1000}
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(Number(e.target.value))}
-                    className="w-full accent-primary"
-                  />
-                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>Rs. 1,000</span>
-                    <span>Rs. 200,000+</span>
-                  </div>
-                </div>
-
-                <div className="flex items-end">
-                  <button
-                    onClick={() => {
-                      setDistrict("All Districts");
-                      setServiceType("All Types");
-                      setMinRating(0);
-                      setMaxPrice(200000);
-                    }}
-                    className="w-full border border-border rounded-xl py-2.5 text-sm font-bold hover:bg-foreground/5 transition flex items-center justify-center gap-2"
-                  >
-                    <i className="fas fa-rotate-left text-xs" /> Reset Filters
-                  </button>
-                </div>
-              </div>
-            )}
-        </section>
-
-        <section className="mt-4 flex flex-col lg:flex-row gap-4 lg:gap-8">
-          {/* Mobile categories stay collapsed so services appear first. */}
-          <button type="button" aria-expanded={showCategories} aria-controls="browse-categories" onClick={() => setShowCategories(value => !value)} className="lg:hidden flex min-h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800">
-            <LayoutGrid size={18} className="text-primary shrink-0"/><span className="min-w-0 flex-1 text-left break-words">{activeCategory === "all" ? "Categories" : activeCategory}</span><ChevronDown size={18} className={showCategories ? "rotate-180 shrink-0" : "shrink-0"}/>
-          </button>
-          {/* Sidebar */}
-          <aside id="browse-categories" className={`${showCategories ? "block" : "hidden"} lg:block w-full lg:w-64 shrink-0 space-y-6 lg:sticky lg:top-24 lg:self-start`}>
-            <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Categories</h3>
-              <div className="space-y-0.5 max-h-[50vh] overflow-y-auto lg:max-h-none">
-                <button
-                  onClick={() => {setActiveCategory("all");setShowCategories(false);}}
-                  className={`w-full text-left px-4 py-2.5 rounded-xl font-semibold text-sm transition ${activeCategory === "all" ? "bg-primary/10 text-primary" : "hover:bg-foreground/5 text-muted-foreground"}`}
-                >
-                  All Services
-                </button>
-                {categories.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => {setActiveCategory(c.name);setShowCategories(false);}}
-                    className={`w-full text-left px-4 py-2.5 rounded-xl font-semibold text-sm transition flex items-center justify-between ${activeCategory === c.name ? "bg-primary/10 text-primary" : "hover:bg-foreground/5 text-muted-foreground"}`}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-2 [overflow-wrap:anywhere]">
-                      <i className={`fas ${c.icon} text-xs w-4`} />
-                      {c.name}
-                    </span>
-                    <span className="text-[10px] opacity-60 bg-foreground/5 px-2 py-0.5 rounded-md">{c.serviceCount ?? 0}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="hidden lg:block p-6 bg-slate-900 rounded-[2rem] text-white relative overflow-hidden">
-              <div className="absolute inset-0 dot-pattern-light opacity-20" />
-              <div className="relative">
-                <i className="fas fa-rocket text-primary text-3xl mb-4" />
-                <h4 className="font-bold text-base leading-tight">Ready to sell?</h4>
-                <p className="text-xs text-slate-400 mt-2">Share your skills and connect with local clients.</p>
-                <Link to="/role-selection?mode=register" className="mt-5 block text-center w-full bg-gradient-brand text-primary-foreground py-3 rounded-xl font-bold text-xs">
-                  Become a Seller
-                </Link>
-              </div>
-            </div>
-
-            {/* WhatsApp help */}
-            <a
-              href={supportHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden lg:flex items-center gap-3 p-4 bg-[#25D366]/10 border border-[#25D366]/30 rounded-2xl hover:bg-[#25D366]/20 transition"
-            >
-              <i className="fab fa-whatsapp text-2xl text-[#25D366]" />
-              <div>
-                <div className="font-bold text-sm">Need help finding?</div>
-                <div className="text-xs text-muted-foreground">Chat with our team</div>
-              </div>
-            </a>
-          </aside>
-
-          {/* Results */}
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
-              <div className="text-sm font-bold text-muted-foreground">
-                <span className="text-foreground font-black">{servicesLoading ? "…" : filtered.length}</span> results
-                {activeCategory !== "all" && <span> in <span className="text-primary">{activeCategory}</span></span>}
-                {district !== "All Districts" && <span> · <span className="text-primary">{district}</span></span>}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-muted-foreground hidden sm:block">Sort by:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-background border border-border rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  {SORT_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {paginated.map((s) => (
-                <Link
-                  key={s.id}
-                  to={`/service/${s.id}`}
-                  className="group bg-card border border-border rounded-3xl overflow-hidden hover:shadow-glass hover:-translate-y-1 transition-all"
-                >
-                  <div className="relative h-40 bg-slate-100 overflow-hidden">
-                    <ServiceImage imageUrl={s.imageUrl} category={s.category} />
-                    <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 px-3 py-1 rounded-full text-[11px] font-bold text-foreground">
-                      {s.category}
-                    </div>
-                    <div className="absolute top-3 right-3 inline-flex items-center gap-1 bg-foreground/30 backdrop-blur text-white px-2.5 py-1 rounded-full text-xs font-bold">
-                      <i className="fas fa-star text-amber-300 text-[10px]" /> {s.rating}
-                    </div>
-                    {s.sellerVerified && (
-                      <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 bg-primary/90 text-white px-2.5 py-1 rounded-full text-[10px] font-bold">
-                        <i className="fas fa-shield-halved text-[9px]" /> Verified
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-5">
-                    <h3 className="font-bold text-foreground line-clamp-2 leading-snug h-10 text-sm">{s.title}</h3>
-                    <div className="flex items-center gap-2 mt-3">
-                      <span className="grid place-items-center w-7 h-7 rounded-full bg-gradient-brand text-primary-foreground text-xs font-black shrink-0">{s.sellerInitial}</span>
-                      <span className="text-xs font-semibold text-muted-foreground truncate">{s.seller}</span>
-                      <span className="ml-auto text-[10px] font-bold text-muted-foreground uppercase shrink-0">{s.district}</span>
-                    </div>
-                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-                      <div>
-                        <div className="text-[10px] text-muted-foreground font-bold uppercase">From</div>
-                        <div className="font-black text-foreground text-sm">{formatPrice(s.price)}</div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={(e) => handleSave(s.id, e)}
-                          className={`w-7 h-7 rounded-full grid place-items-center transition hover:scale-110 ${savedSet.has(s.id) ? "text-rose-500" : "text-slate-300 hover:text-rose-400"}`}
-                          title={savedSet.has(s.id) ? "Remove from saved" : "Save seller"}
-                        >
-                          <i className={`${savedSet.has(s.id) ? "fas" : "far"} fa-heart text-sm`} />
-                        </button>
-                        <span className="text-xs text-muted-foreground font-semibold bg-foreground/5 px-2.5 py-1 rounded-full">{s.type}</span>
-                      </div>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-10">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-sm font-bold disabled:opacity-40 hover:bg-foreground/5 transition"
-                >
-                  <i className="fas fa-chevron-left text-xs" />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPage(p)}
-                    className={`w-9 h-9 rounded-xl text-sm font-bold transition ${p === page ? "bg-primary text-primary-foreground shadow-glow" : "border border-border hover:bg-foreground/5"}`}
-                  >
-                    {p}
-                  </button>
-                ))}
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-sm font-bold disabled:opacity-40 hover:bg-foreground/5 transition"
-                >
-                  <i className="fas fa-chevron-right text-xs" />
-                </button>
-              </div>
-            )}
-
-            {servicesLoading && (
-              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-72 rounded-3xl bg-slate-100 animate-pulse" />
-                ))}
-              </div>
-            )}
-
-            {servicesError && (
-              <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-                <i className="fas fa-triangle-exclamation mr-2" />
-                Services could not be loaded. {servicesError}
-              </div>
-            )}
-
-            {!servicesLoading && !servicesError && filtered.length === 0 && (
-              <div className="text-center py-20 bg-slate-50 rounded-[3rem] border border-dashed border-border">
-                <i className="fas fa-magnifying-glass text-5xl text-slate-200 mb-4" />
-                <h3 className="text-xl font-bold text-slate-400">
-                  {allServices.length === 0 ? "No services listed yet" : "No results found"}
-                </h3>
-                <p className="text-sm text-slate-400 mt-1">
-                  {allServices.length === 0
-                    ? "Be the first — register as a seller and publish your service."
-                    : "Try adjusting your filters or search terms."}
-                </p>
-                <button
-                  onClick={() => {
-                    setSearch(""); setActiveCategory("all"); setDistrict("All Districts");
-                    setServiceType("All Types"); setMinRating(0); setMaxPrice(200000);
-                  }}
-                  className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline"
-                >
-                  <i className="fas fa-rotate-left text-xs" /> Clear all filters
-                </button>
-              </div>
-            )}
+      <div className={`bg-slate-50 ${showMap ? "lg:grid lg:grid-cols-2" : ""}`}>
+        {showMap && (
+          <div className="h-[320px] lg:h-[calc(100vh-68px)] lg:sticky lg:top-[68px] lg:order-2">
+            <Suspense fallback={<div className="h-full bg-slate-100 animate-pulse" />}>
+              <ServiceMap services={matching} onSearchArea={setArea} />
+            </Suspense>
           </div>
-        </section>
+        )}
+
+        <div className={`min-w-0 px-4 md:px-6 py-5 ${showMap ? "" : "max-w-[1000px] mx-auto"}`}>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={chip(!anyFilter)} onClick={clearAll}>All</button>
+            <button type="button" aria-pressed={verifiedOnly} className={chip(verifiedOnly)} onClick={() => setVerifiedOnly((v) => !v)}><BadgeCheck size={16} className="text-primary" />Verified Only</button>
+            <button type="button" aria-pressed={sortBy === "rating"} className={chip(sortBy === "rating")} onClick={() => setSortBy(sortBy === "rating" ? "relevant" : "rating")}><Star size={15} className="text-amber-500" fill="currentColor" />Top Rated</button>
+            <button type="button" aria-pressed={sortBy === "price_asc"} className={chip(sortBy === "price_asc")} onClick={() => setSortBy(sortBy === "price_asc" ? "relevant" : "price_asc")}>Lowest Price</button>
+            <button type="button" aria-expanded={showFilters} className={chip(showFilters || panelFilters > 0)} onClick={() => setShowFilters((v) => !v)}><SlidersHorizontal size={15} />Filters{panelFilters > 0 && ` (${panelFilters})`}</button>
+            {area && <button type="button" className={chip(true)} onClick={() => setArea(null)}>Map area<X size={15} /></button>}
+          </div>
+
+          {showFilters && (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 grid sm:grid-cols-2 gap-4">
+              <label className="text-sm font-medium text-slate-700 space-y-1.5"><span className="block">Category</span>
+                <select className={field} value={category} onChange={(e) => setParam("category", e.target.value === "all" ? null : e.target.value)}>
+                  <option value="all">All categories</option>
+                  {category !== "all" && !categories.some((c) => c.name === category) && <option value={category}>{category}</option>}
+                  {categories.map((c) => <option key={c.id} value={c.name}>{c.name} ({c.serviceCount ?? 0})</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-slate-700 space-y-1.5"><span className="block">Service type</span>
+                <select className={field} value={serviceType} onChange={(e) => setServiceType(e.target.value)}>{SERVICE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+              </label>
+              <label className="text-sm font-medium text-slate-700 space-y-1.5"><span className="block">Minimum rating</span>
+                <select className={field} value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}>{[0, 3.5, 4, 4.5, 5].map((r) => <option key={r} value={r}>{r ? `${r} and up` : "Any rating"}</option>)}</select>
+              </label>
+              <label className="text-sm font-medium text-slate-700 space-y-1.5"><span className="block">Sort by</span>
+                <select className={field} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>{SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+              </label>
+              <label className="sm:col-span-2 text-sm font-medium text-slate-700"><span className="block">Maximum price: {maxPrice >= MAX_PRICE ? "Any" : formatPrice(maxPrice)}</span>
+                <input type="range" min={1000} max={MAX_PRICE} step={1000} value={maxPrice} onChange={(e) => setMaxPrice(Number(e.target.value))} className="w-full h-8 accent-primary" />
+              </label>
+              <button type="button" onClick={clearAll} className="sm:col-span-2 h-11 rounded-sm border border-slate-300 text-sm font-semibold text-slate-800 hover:bg-slate-50">Clear all filters</button>
+            </div>
+          )}
+
+          {error && <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Services could not be loaded. {error}</div>}
+
+          <div className="mt-5 space-y-4">
+            {loading && Array.from({ length: 4 }, (_, i) => <div key={i} className="h-36 rounded-xl bg-slate-200/60 animate-pulse" />)}
+            {!loading && paginated.map((s) => (
+              <ServiceRow key={s.id} service={s} saved={savedIds.has(s.id)} onSave={() => void toggle(s.id).catch(() => toast.error("Could not save the service."))} />
+            ))}
+          </div>
+
+          {!loading && !error && filtered.length === 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white px-6 py-14 text-center">
+              <h2 className="text-lg font-semibold text-slate-900">{services.length === 0 ? "No services listed yet" : "No services match your search"}</h2>
+              <p className="mt-1 text-sm text-slate-600">{services.length === 0 ? "Register as a provider and publish the first one." : "Try fewer filters, or post a task and let providers come to you."}</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                {services.length > 0 && <button type="button" onClick={clearAll} className="h-11 px-5 rounded-sm border border-slate-300 bg-white text-sm font-semibold">Clear all filters</button>}
+                <Link to={services.length ? "/post-request" : "/register/seller"} className="inline-flex items-center h-11 px-5 rounded-sm bg-primary text-white text-sm font-semibold hover:bg-green-700">{services.length ? "Post a Task" : "Become a Provider"}</Link>
+              </div>
+            </div>
+          )}
+
+          {!loading && totalPages > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-center gap-4 mt-8 text-sm">
+              <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} className="h-11 px-4 rounded-sm border border-slate-300 bg-white font-semibold disabled:opacity-40">Previous</button>
+              <span className="text-slate-600">Page {page} of {totalPages}</span>
+              <button type="button" disabled={page === totalPages} onClick={() => setPage(page + 1)} className="h-11 px-4 rounded-sm border border-slate-300 bg-white font-semibold disabled:opacity-40">Next</button>
+            </nav>
+          )}
+        </div>
       </div>
       <WhatsAppButton />
     </AppShell>
+  );
+}
+
+function ServiceRow({ service: s, saved, onSave }: { service: ServiceListing; saved: boolean; onSave: () => void }) {
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white p-4 flex gap-4">
+      <Link to={`/service/${s.id}`} tabIndex={-1} aria-hidden="true" className="browse-thumb w-20 h-20 sm:w-28 sm:h-28 rounded-sm overflow-hidden bg-slate-50 shrink-0"><ServiceImage imageUrl={s.imageUrl} category={s.category} /></Link>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-semibold text-lg leading-snug text-slate-900 min-w-0 break-words"><Link to={`/service/${s.id}`} className="hover:text-primary">{s.title}</Link></h2>
+          <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save service"} className={`grid place-items-center w-9 h-9 -mt-1 -mr-1 shrink-0 ${saved ? "text-rose-500" : "text-slate-400 hover:text-rose-500"}`}><Heart size={18} fill={saved ? "currentColor" : "none"} /></button>
+        </div>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+          <span className="break-words min-w-0">{s.seller}</span>
+          {s.sellerVerified && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-green-800"><BadgeCheck size={13} />Verified Pro</span>}
+          <span className="inline-flex items-center gap-1"><Star size={14} className="text-amber-500" fill="currentColor" />{s.reviews ? <><strong className="text-slate-900">{s.rating.toFixed(1)}</strong>({s.reviews} {s.reviews === 1 ? "review" : "reviews"})</> : "New"}</span>
+        </p>
+        <p className="mt-1 text-sm text-slate-600">{s.category} • {s.district}</p>
+        {!!s.tags?.length && <p className="mt-1 text-sm text-slate-600 line-clamp-1">Services: {s.tags.join(", ")}</p>}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate-600"><strong className="text-base text-slate-900">{formatPrice(s.price)}</strong> • <span className="text-green-700">{s.type}</span></p>
+          <div className="flex gap-2">
+            <Link to={`/vendor/${slug(s.seller)}`} className="inline-flex items-center h-10 px-3 sm:px-3.5 whitespace-nowrap rounded-sm border border-slate-300 text-sm font-semibold text-slate-800 hover:border-slate-500">View Profile</Link>
+            <Link to={`/service/${s.id}`} className="inline-flex items-center h-10 px-3 sm:px-3.5 whitespace-nowrap rounded-sm bg-primary text-white text-sm font-semibold hover:bg-green-700">Book Now</Link>
+          </div>
+        </div>
+      </div>
+    </article>
   );
 }

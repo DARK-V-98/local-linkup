@@ -27,9 +27,6 @@ export default function StatsStrip() {
   return (
     <section className="container mx-auto">
       <div className="relative bg-slate-900 rounded-[2rem] p-8 md:p-12 overflow-hidden">
-        <div className="absolute inset-0 dot-pattern-light opacity-50" />
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-primary/30 blur-3xl rounded-full" />
-        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-secondary/30 blur-3xl rounded-full" />
         <div className="relative grid grid-cols-2 md:grid-cols-4 gap-8">
           {stats.map((s) => (
             <div key={s.label} className="text-center md:text-left">

@@ -16,8 +16,8 @@ export default function LegalShell({ title, summary, children }: { title: string
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="pt-20 pb-20">
-        <section className="bg-gradient-hero py-14 md:py-20 border-b border-border text-center">
+      <main className="pb-20">
+        <section className="bg-white py-14 md:py-20 border-b border-border text-center">
           <div className="container mx-auto px-4">
             <h1 className="text-3xl md:text-5xl font-black tracking-tight">{title}</h1>
             {summary && <p className="mt-4 max-w-2xl mx-auto text-muted-foreground">{summary}</p>}

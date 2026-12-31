@@ -5,12 +5,15 @@ import PostComposer from "@/components/feed/PostComposer";
 import PostCard from "@/components/feed/PostCard";
 import { useCategories } from "@/hooks/useCategories";
 import { useFeed } from "@/hooks/useFeed";
+import { usePlatformStats } from "@/hooks/usePlatformStats";
+import { BOOSTS } from "@/data/plans";
 import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function Feed() {
   const { categories } = useCategories();
   const { posts: allPosts, loading } = useFeed();
-  usePageTitle("Service Feed");
+  const stats = usePlatformStats();
+  usePageTitle("Live Feed");
   const [filter, setFilter] = useState<string>("All");
 
   const posts = useMemo(() => {
@@ -18,38 +21,46 @@ export default function Feed() {
     return allPosts.filter((p) => p.category === filter);
   }, [filter, allPosts]);
 
-  const filters = ["All", ...categories.slice(0, 6).map((c) => c.name)];
+  const filters = ["All", ...categories.slice(0, 8).map((c) => c.name)];
 
   return (
     <AppShell fullBleed>
       <div className="feed-page">
         {/* Page heading */}
         <header className="feed-page-heading">
-          <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary bg-primary/10 px-4 py-1.5 rounded-full">
-            <i className="fas fa-bolt" /> Live Feed
+          <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-green-800 bg-primary/10 px-4 py-1.5 rounded-full">
+            <i className="fas fa-bolt" /> Live Feed &amp; Seller Ads
           </span>
-          <h1 className="mt-3 text-3xl md:text-5xl font-extrabold text-foreground">
-            What sellers are <span className="text-gradient-brand">offering today</span>
+          <h1 className="mt-4 font-display text-3xl md:text-5xl font-semibold text-slate-900">
+            What sellers are offering today
           </h1>
           <p className="mt-2 text-muted-foreground">
             Discover local skills, share your work, and make a connection.
           </p>
+          <ul className="mt-5 flex flex-wrap justify-center gap-2 text-sm font-medium text-slate-700">
+            {[
+              ["fa-layer-group", loading ? "Loading posts" : `${allPosts.length} ${allPosts.length === 1 ? "post" : "posts"}`],
+              ["fa-user", stats.loading ? "Loading sellers" : `${stats.sellerCount} ${stats.sellerCount === 1 ? "seller" : "sellers"} with services`],
+              ["fa-tag", "Free to post"],
+              ["fa-location-dot", "Sri Lanka wide"],
+            ].map(([icon, label]) => <li key={icon} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5"><i className={`fas ${icon} text-primary text-xs`} />{label}</li>)}
+          </ul>
         </header>
 
         <div className="feed-layout">
           {/* Left rail */}
           <aside className="hidden lg:block space-y-4">
-            <div className="bg-card border border-border rounded-3xl p-4 shadow-soft feed-sticky">
+            <div className="bg-card border border-border rounded-xl p-4 feed-sticky">
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3 px-2">Browse</p>
               <nav className="flex flex-col gap-1">
                 {filters.map((f) => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}
-                    className={`text-left px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition ${
+                    className={`text-left px-3 py-2 rounded-sm text-sm font-medium flex items-center gap-2 transition ${
                       filter === f
-                        ? "bg-gradient-brand text-primary-foreground shadow-glow"
-                        : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                        ? "bg-primary text-white"
+                        : "text-slate-700 hover:bg-slate-100"
                     }`}
                   >
                     <i className={`fas ${f === "All" ? "fa-globe" : "fa-tag"} w-4`} />
@@ -57,6 +68,7 @@ export default function Feed() {
                   </button>
                 ))}
               </nav>
+              <Link to="/post-request" className="mt-4 grid h-11 place-items-center rounded-sm border border-slate-300 text-sm font-semibold hover:border-slate-500">Post Your Own Request</Link>
             </div>
           </aside>
 
@@ -73,7 +85,7 @@ export default function Feed() {
                     onClick={() => setFilter(f)}
                     className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold transition ${
                       filter === f
-                        ? "bg-gradient-brand text-primary-foreground shadow-glow"
+                        ? "bg-primary text-white"
                         : "bg-card border border-border text-muted-foreground"
                     }`}
                   >
@@ -85,10 +97,10 @@ export default function Feed() {
 
             {loading ? (
               Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-64 rounded-3xl bg-foreground/5 animate-pulse" />
+                <div key={i} className="h-64 rounded-xl bg-foreground/5 animate-pulse" />
               ))
             ) : posts.length === 0 ? (
-              <div className="bg-card border border-border rounded-3xl p-10 text-center text-muted-foreground">
+              <div className="bg-card border border-border rounded-xl p-10 text-center text-muted-foreground">
                 <i className="fas fa-inbox text-3xl mb-3 block" />
                 {filter === "All"
                   ? "No posts yet — be the first to share something."
@@ -100,12 +112,19 @@ export default function Feed() {
           </section>
 
           {/* Useful discovery links instead of fabricated rankings and follow buttons. */}
-          <aside className="hidden xl:block">
-            <div className="bg-card border border-border rounded-3xl p-5 feed-sticky space-y-4">
-              <h2 className="font-bold text-lg">Make a connection</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">Find a local professional for your next project, or explore a stay built around you.</p>
-              <Link to="/browse" className="business-secondary w-full">Explore services</Link>
-              <Link to="/hotels" className="business-secondary w-full">Hotels & stays</Link>
+          <aside className="space-y-4 lg:col-start-2 xl:col-start-auto">
+            <section aria-labelledby="promote-heading" className="bg-card border border-border rounded-xl p-5">
+              <h2 id="promote-heading" className="font-semibold text-lg text-slate-900">Promote your service</h2>
+              <p className="mt-1 text-sm text-slate-600">Paid boosts are launching soon.</p>
+              <ul className="my-4 space-y-2">
+                {BOOSTS.map((b) => <li key={b.id} className="flex justify-between gap-2 rounded-sm border border-slate-200 px-3 py-2.5 text-sm"><span>{b.label} Boost</span><span className="font-medium">Rs. {b.price.toLocaleString()}</span></li>)}
+              </ul>
+              <Link to="/pricing" className="grid h-11 place-items-center rounded-sm bg-secondary hover:bg-blue-700 text-white text-sm font-semibold">See plans &amp; boosts</Link>
+            </section>
+            <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+              <h2 className="font-semibold text-lg text-slate-900">Make a connection</h2>
+              <Link to="/browse" className="grid h-11 place-items-center rounded-sm border border-slate-300 text-sm font-semibold hover:border-slate-500">Explore services</Link>
+              <Link to="/hotels" className="grid h-11 place-items-center rounded-sm border border-slate-300 text-sm font-semibold hover:border-slate-500">Hotels & stays</Link>
               <Link to="/post-request" className="text-sm font-bold text-primary block py-3">Tell sellers what you need →</Link>
             </div>
           </aside>

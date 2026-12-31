@@ -14,7 +14,7 @@ export default function RegisterSeller() {
   const [searchParams] = useSearchParams();
   const [businessKind,setBusinessKind] = useState(searchParams.get("business")==="hotel"?"hotel":"general");
   const { categories, loading: categoriesLoading } = useCategories();
-  const [type, setType] = useState<SellerType>(searchParams.get("business")==="hotel"?"business":"individual");
+  const [type, setType] = useState<SellerType>(searchParams.has("business")?"business":"individual");
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
 
@@ -22,7 +22,7 @@ export default function RegisterSeller() {
   // captured on submit — a FormData read at step 3 only sees step 3's inputs.
   const [step1Data, setStep1Data] = useState({ name: "", email: "", phone: "", password: "" });
   const [step2Data, setStep2Data] = useState({
-    category: "", city: "", bio: "", businessName: "", experience:"", skills:"", brn:"", teamSize:"", website:"", address:"",
+    category: searchParams.get("category") ?? "", city: "", bio: "", businessName: "", experience:"", skills:"", brn:"", teamSize:"", website:"", address:"",
   });
 
   const totalSteps = 3;
@@ -117,7 +117,7 @@ export default function RegisterSeller() {
       }
     >
       {/* Type toggle */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 bg-foreground/5 rounded-2xl mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
         <TypeToggle active={type === "individual"} onClick={() => setType("individual")} icon="fa-user" label="Individual" sub="Freelancer / sole trader" />
         <TypeToggle active={type === "business"} onClick={() => setType("business")} icon="fa-building" label="Business" sub="Registered company" />
       </div>
@@ -258,7 +258,7 @@ export default function RegisterSeller() {
           <button
             type="submit"
             disabled={loading}
-            className="bg-gradient-brand text-primary-foreground px-7 py-3 rounded-full font-bold shadow-glow hover:scale-[1.02] transition disabled:opacity-60 inline-flex items-center gap-2"
+            className="bg-primary text-primary-foreground px-7 py-3 rounded-full font-bold hover:bg-green-700 transition disabled:opacity-60 inline-flex items-center gap-2"
           >
             {loading ? <i className="fas fa-spinner fa-spin" /> : null}
             {step < totalSteps ? (<>Continue <i className="fas fa-arrow-right" /></>) : (<><i className="fas fa-paper-plane" /> Submit application</>)}
@@ -275,7 +275,7 @@ function TypeToggle({ active, onClick, icon, label, sub }: { active: boolean; on
       type="button"
       onClick={onClick}
       className={`text-left rounded-xl px-4 py-3 transition flex items-center gap-3 ${
-        active ? "bg-background shadow-soft border border-border" : "hover:bg-background/50"
+        active ? "bg-white border-2 border-primary" : "bg-white border-2 border-border hover:border-slate-400"
       }`}
     >
       <span className={`grid place-items-center w-10 h-10 rounded-xl ${active ? "bg-gradient-brand text-primary-foreground" : "bg-foreground/10 text-foreground"}`}>

@@ -43,7 +43,6 @@
     --radius: 1rem;
 
     --gradient-brand: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-glow)));
-    --gradient-hero: linear-gradient(135deg, hsl(210 40% 98%) 0%, hsl(0 0% 100%) 50%, hsl(214 100% 97%) 100%);
     --shadow-glass: 0 8px 32px 0 hsl(222 47% 11% / 0.07);
     --shadow-soft: 0 10px 40px hsl(222 47% 11% / 0.05);
     --shadow-glow: 0 20px 60px -10px hsl(var(--primary) / 0.4);
@@ -93,26 +92,9 @@
     color: transparent;
   }
   .bg-gradient-brand { background: var(--gradient-brand); }
-  .bg-gradient-hero { background: var(--gradient-hero); }
   .shadow-glass { box-shadow: var(--shadow-glass); }
   .shadow-soft { box-shadow: var(--shadow-soft); }
   .shadow-glow { box-shadow: var(--shadow-glow); }
-
-  .grid-overlay {
-    background-image:
-      linear-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--foreground) / 0.04) 1px, transparent 1px);
-    background-size: 40px 40px;
-    animation: gridPulse 6s ease-in-out infinite;
-  }
-  .dot-pattern {
-    background-image: radial-gradient(hsl(var(--foreground) / 0.08) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-  .dot-pattern-light {
-    background-image: radial-gradient(hsl(0 0% 100% / 0.12) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
 }
 
 /* Animations */
@@ -127,10 +109,6 @@
 @keyframes morphBlob {
   0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
   50% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
-}
-@keyframes gridPulse {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.9; }
 }
 @keyframes spinSlow {
   to { transform: rotate(360deg); }
@@ -2684,6 +2662,18 @@ html, body {
 
 /* Feed heading grows naturally; rails and posts use the available page width. */
 .feed-page{width:100%;max-width:1280px;margin:0 auto;padding:32px;min-width:0;overflow-wrap:anywhere}.feed-page-heading{height:auto;max-width:760px;margin:0 auto 32px;text-align:center}.feed-page-heading h1{line-height:1.15;letter-spacing:-.04em}.feed-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}.feed-layout>aside,.feed-layout>section{min-width:0}.feed-layout button{min-height:44px}.feed-page .feed-sticky{position:sticky;top:100px}.feed-page .feed-filters{max-width:100%;overflow-x:auto;padding-bottom:8px}.feed-page .feed-filters>div{display:flex;gap:8px;min-width:max-content}
-@media(min-width:1024px){.feed-layout{grid-template-columns:208px minmax(0,1fr)}}
-@media(min-width:1280px){.feed-layout{grid-template-columns:208px minmax(0,1fr) 224px}}
+@media(min-width:1024px){.feed-layout{grid-template-columns:232px minmax(0,1fr)}}
+@media(min-width:1280px){.feed-layout{grid-template-columns:232px minmax(0,1fr) 264px}}
 @media(max-width:639px){.feed-page{padding:24px 16px}.feed-page-heading{margin-bottom:24px}.feed-page-heading h1{font-size:30px}.feed-page-heading p{font-size:14px}.feed-page .feed-layout .p-5{padding:16px}}
+
+/* Browse: compact listing thumbnails and district map pins. */
+.browse-thumb .service-photo,.browse-thumb .service-image-fallback{width:100%;height:100%;object-fit:cover}
+.browse-thumb .service-image-fallback>span,.browse-thumb .image-orbit{display:none}
+.leaflet-container{font-family:inherit}
+.map-pin{position:absolute;left:-14px;top:-30px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.map-pin-dot{width:28px;height:28px;flex-shrink:0;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#15803d;border:2px solid #fff;box-shadow:0 2px 6px #0f172a40;display:grid;place-items:center}
+.map-pin-dot::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.map-pin-label{background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;color:#0f172a;box-shadow:0 1px 4px #0f172a33}
+.map-popup .map-popup-title{margin:0 0 6px;font-size:14px;font-weight:600;color:#0f172a}
+.leaflet-container .map-popup-item{display:block;padding:8px 0;border-top:1px solid #e2e8f0;color:#475569}
+.map-popup-item strong{display:block;font-weight:600;color:#15803d;overflow-wrap:anywhere}

@@ -8,9 +8,7 @@ export default function About() {
     <AppShell fullBleed>
       <div className="pb-10">
         {/* Hero Section */}
-        <section className="relative py-24 md:py-32 overflow-hidden bg-gradient-hero">
-          <div className="absolute inset-0 grid-overlay pointer-events-none opacity-40" />
-          <div className="absolute top-20 right-20 w-80 h-80 bg-primary/10 blur-3xl rounded-full animate-morph" />
+        <section className="relative py-24 md:py-32 overflow-hidden bg-white">
           <div className="container mx-auto relative text-center">
             <span className="inline-flex items-center gap-2 bg-foreground/5 rounded-full px-4 py-1.5 text-xs font-bold text-foreground/70 mb-6">
               <i className="fas fa-circle-info text-primary" /> Our Story
@@ -28,9 +26,7 @@ export default function About() {
         {/* Vision/Mission */}
         <section className="container mx-auto py-24 grid lg:grid-cols-2 gap-16 items-center">
           <div className="relative group">
-            <div className="absolute -inset-4 bg-gradient-brand opacity-10 blur-2xl rounded-[3rem] group-hover:opacity-20 transition" />
             <div className="relative aspect-square rounded-[3rem] bg-slate-900 overflow-hidden shadow-glass border border-white/10">
-              <div className="absolute inset-0 dot-pattern-light opacity-30" />
               <div className="absolute inset-0 flex flex-col items-center justify-center p-12 text-center">
                 <div className="w-24 h-24 rounded-3xl bg-gradient-brand grid place-items-center mb-8 shadow-glow animate-float">
                   <i className="fas fa-eye text-4xl text-primary-foreground" />
@@ -70,7 +66,6 @@ export default function About() {
 
         {/* Team / Stats */}
         <section className="bg-slate-900 py-24 relative overflow-hidden">
-          <div className="absolute inset-0 dot-pattern-light opacity-20 pointer-events-none" />
           <div className="container mx-auto relative">
             <div className="text-center max-w-2xl mx-auto mb-16">
               <h2 className="text-3xl md:text-5xl font-black text-white tracking-tight">The numbers that define us</h2>
@@ -98,7 +93,6 @@ export default function About() {
         {/* CTA */}
         <section className="container mx-auto py-24">
           <div className="bg-gradient-brand rounded-[3rem] p-12 md:p-20 text-center text-primary-foreground shadow-glow relative overflow-hidden">
-            <div className="absolute inset-0 grid-overlay opacity-20 pointer-events-none" />
             <div className="relative">
               <h2 className="text-4xl md:text-6xl font-black tracking-tight leading-tight">Be part of the journey.</h2>
               <p className="mt-6 text-lg opacity-90 max-w-xl mx-auto">

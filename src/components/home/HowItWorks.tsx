@@ -9,7 +9,6 @@ const steps = [
 export default function HowItWorks() {
   return (
     <section className="relative py-16 md:py-24">
-      <div className="absolute inset-0 dot-pattern opacity-50 pointer-events-none" />
       <div className="container mx-auto relative">
         <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
           <span className="inline-flex items-center gap-2 bg-foreground/5 rounded-full px-4 py-1.5 text-xs font-bold text-foreground/70">

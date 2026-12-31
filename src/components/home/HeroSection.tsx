@@ -62,12 +62,8 @@ export default function HeroSection() {
   }, []);
 
   return (
-    <section className="relative pt-24 sm:pt-28 md:pt-36 pb-12 sm:pb-20 md:pb-32 overflow-hidden bg-gradient-hero">
-      <div className="absolute inset-0 grid-overlay pointer-events-none" />
+    <section className="relative pt-24 sm:pt-28 md:pt-36 pb-12 sm:pb-20 md:pb-32 overflow-hidden bg-white">
       {/* Morphing blobs — hidden on mobile to prevent clutter */}
-      <div className="hidden sm:block absolute -top-20 -left-20 w-80 h-80 bg-primary/15 animate-morph blur-3xl" />
-      <div className="hidden sm:block absolute top-40 -right-24 w-96 h-96 bg-secondary/15 animate-morph blur-3xl" style={{ animationDelay: "-4s" }} />
-      <div className="hidden sm:block absolute bottom-0 left-1/3 w-72 h-72 bg-amber-300/20 animate-morph blur-3xl" style={{ animationDelay: "-8s" }} />
 
       <div className="container mx-auto relative grid lg:grid-cols-2 gap-12 items-center">
         <div className="text-center lg:text-left">

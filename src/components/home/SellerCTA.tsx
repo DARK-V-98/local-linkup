@@ -34,9 +34,6 @@ export default function SellerCTA() {
   return (
     <section className="container mx-auto py-12 md:py-20">
       <div className="relative bg-slate-900 rounded-[2.5rem] p-6 sm:p-10 md:p-14 overflow-hidden">
-        <div className="absolute -top-32 -right-32 w-96 h-96 bg-primary/30 blur-3xl rounded-full" />
-        <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-secondary/30 blur-3xl rounded-full" />
-        <div className="absolute inset-0 dot-pattern-light opacity-30" />
 
         <div className="relative grid lg:grid-cols-2 gap-12 items-center">
           {/* Left — Earnings Calculator */}
@@ -105,7 +102,6 @@ export default function SellerCTA() {
 
               {/* Result */}
               <div className="bg-gradient-brand rounded-2xl p-5 relative overflow-hidden">
-                <div className="absolute inset-0 grid-overlay opacity-20" />
                 <div className="relative">
                   <div className="text-xs font-bold text-primary-foreground/70 uppercase tracking-wider mb-1">
                     Estimated Monthly Income

@@ -64,8 +64,7 @@ export default function VendorProfile() {
     <AppShell fullBleed>
       <div className="pb-10">
         {/* Profile hero */}
-        <div className="bg-gradient-hero border-b border-border py-12 md:py-16 relative overflow-hidden">
-          <div className="absolute inset-0 grid-overlay opacity-30 pointer-events-none" />
+        <div className="bg-white border-b border-border py-12 md:py-16 relative overflow-hidden">
           <div className="container mx-auto px-4 relative">
             <nav className="flex items-center gap-2 text-xs text-muted-foreground font-semibold mb-8">
               <Link to="/" className="hover:text-primary transition">Home</Link>
@@ -299,7 +298,6 @@ export default function VendorProfile() {
 
             {/* CTA */}
             <div className="bg-slate-900 text-white rounded-3xl p-6 relative overflow-hidden">
-              <div className="absolute inset-0 dot-pattern-light opacity-20" />
               <div className="relative">
                 <i className="fas fa-shield-halved text-primary text-2xl mb-3" />
                 <h4 className="font-bold">Needly Protection</h4>
