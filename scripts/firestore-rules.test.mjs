@@ -102,3 +102,12 @@ test("admins can remove posts, comments, reviews and job requests",async()=>{
  const remove=uid=>{const d=db(uid);const batch=writeBatch(d);for(const path of ["feedPosts/p/comments/c","feedPosts/p","reviews/r","jobRequests/j/private/contact","jobRequests/j"])batch.delete(doc(d,path));return batch.commit();};
  await assertFails(remove("other"));await assertSucceeds(updateDoc(doc(db("admin"),"jobRequests","j"),{status:"closed"}));await assertSucceeds(remove("admin"));
 });
+test("a buyer can become an unverified seller on the same account, and nothing more",async()=>{
+ const ref=doc(db("buyer"),"users","buyer");const upgrade={role:"seller",verified:false,name:"Test User",phone:"0771234567",district:"Kandy",bio:"Plumber",sellerCategory:"Repairs",sellerType:"individual",businessName:"",updatedAt:serverTimestamp()};
+ for(const patch of [{role:"admin"},{role:"developer"},{verified:true},{sellerType:"vip"},{totalEarnings:5},{status:"active"},{email:"x@example.com"}])await assertFails(updateDoc(ref,{...upgrade,...patch}));
+ await assertFails(updateDoc(doc(db("other"),"users","buyer"),upgrade));
+ await seed(d=>setDoc(doc(d,"settings","platform"),{newSellerApplications:false}));await assertFails(updateDoc(ref,upgrade));await seed(d=>deleteDoc(doc(d,"settings","platform")));
+ await seed(d=>updateDoc(doc(d,"users","buyer"),{status:"suspended"}));await assertFails(updateDoc(ref,upgrade));
+ await seed(d=>updateDoc(doc(d,"users","buyer"),{status:"active",verified:true}));const {verified:_v,...keepsBadge}=upgrade;await assertFails(updateDoc(ref,keepsBadge));
+ await assertSucceeds(updateDoc(ref,upgrade));await assertFails(updateDoc(ref,{role:"buyer"}));await assertSucceeds(getDoc(doc(db("buyer"),"bookings","order")));
+});

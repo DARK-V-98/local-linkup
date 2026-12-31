@@ -49,6 +49,11 @@ service cloud.firestore {
         && validProfile(added())
         // A verified badge belongs to the checked identity, so it cannot be renamed to someone else.
         && (resource.data.get('verified', false) != true || !added().diff(resource.data).affectedKeys().hasAny(['name','businessName'])))
+        // A buyer may turn their own account into an unverified seller account. No other self role change is allowed.
+        || (self(uid) && active() && resource.data.role == 'buyer' && added().role == 'seller' && added().verified == false
+          && switchedOn('newSellerApplications')
+          && changedOnly(['role','verified','name','phone','district','bio','sellerCategory','sellerType','businessName','updatedAt'])
+          && added().get('sellerType', '') in ['individual','business'] && validProfile(added()))
         // Admins manage buyers and sellers only. The owner manages admins, and nobody can lock out the owner.
         || (admin() && resource.data.get('role', 'buyer') in ['buyer','seller'] && resource.data.get('email', '') != 'tikfese@gmail.com'
           && changedOnly(['status','verified','updatedAt']))

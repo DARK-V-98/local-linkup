@@ -32,6 +32,7 @@ const RefundPolicy = lazy(() => import("./pages/RefundPolicy.tsx"));
 const ServiceDelivery = lazy(() => import("./pages/ServiceDelivery.tsx"));
 const PaymentSecurity = lazy(() => import("./pages/PaymentSecurity.tsx"));
 const Login = lazy(() => import("./pages/Login.tsx"));
+const Welcome = lazy(() => import("./pages/Welcome.tsx"));
 const AdminDashboard = lazy(() => import("./pages/dashboard/AdminDashboard.tsx"));
 const SellerDashboard = lazy(() => import("./pages/dashboard/SellerDashboard.tsx"));
 const BuyerDashboard = lazy(() => import("./pages/dashboard/BuyerDashboard.tsx"));
@@ -81,7 +82,8 @@ function AuthStateWatcher() {
 // The developer role outranks admin, so it is allowed everywhere admin is.
 const admin = (el: React.ReactNode) => <ProtectedRoute roles={["admin", "developer"]}>{el}</ProtectedRoute>;
 const seller = (el: React.ReactNode) => <ProtectedRoute roles={["seller", "admin", "developer"]}>{el}</ProtectedRoute>;
-const buyer = (el: React.ReactNode) => <ProtectedRoute roles={["buyer", "admin", "developer"]}>{el}</ProtectedRoute>;
+// Sellers can book services too, and keep the bookings they made before they became sellers.
+const buyer = (el: React.ReactNode) => <ProtectedRoute roles={["buyer", "seller", "admin", "developer"]}>{el}</ProtectedRoute>;
 const authed = (el: React.ReactNode) => <ProtectedRoute>{el}</ProtectedRoute>;
 
 const App = () => (
@@ -150,6 +152,7 @@ const App = () => (
               <Route path="/admin/reports" element={admin(<AdminReports />)} />
               <Route path="/dashboard/seller/analytics" element={seller(<SellerAnalytics />)} />
               <Route path="/role-selection" element={<RoleSelection />} />
+              <Route path="/welcome" element={<Welcome />} />
               <Route path="/register/buyer" element={<RegisterBuyer />} />
               <Route path="/register/seller" element={<RegisterSeller />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -1,7 +1,7 @@
 import { useLang } from "@/lib/lang";
 import AuthShell from "@/components/auth/AuthShell";
 import GoogleIcon from "@/components/auth/GoogleIcon";
-import { signInWithGoogle,signUpBuyer } from "@/lib/auth";
+import { afterSignIn,needsSetup,signInWithGoogle,signUpBuyer } from "@/lib/auth";
 import { FormEvent,useState } from "react";
 import { Link,useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -34,7 +34,7 @@ export default function RegisterBuyer() {
     try {
       const user = await signUpBuyer({ name, email, phone, password, district: city });
       toast.success(`Welcome to Needlyy, ${user.name.split(" ")[0]}! 🎉`);
-      navigate(user.role === "seller" ? "/dashboard/seller" : ["admin","developer"].includes(user.role) ? "/admin" : "/dashboard/buyer");
+      navigate(afterSignIn(user));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Registration failed.";
       if (msg.includes("email-already-in-use")) {
@@ -54,7 +54,7 @@ export default function RegisterBuyer() {
     try {
       const user = await signInWithGoogle();
       toast.success(`Welcome, ${user.name.split(" ")[0]}! 🎉`);
-      navigate(user.role === "seller" ? "/dashboard/seller" : ["admin","developer"].includes(user.role) ? "/admin" : "/dashboard/buyer");
+      navigate(needsSetup(user) ? "/welcome?as=buyer" : afterSignIn(user));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Google sign-in failed.";
       if (!msg.includes("popup-closed")) {

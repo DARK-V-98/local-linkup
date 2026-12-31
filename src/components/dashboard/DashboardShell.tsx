@@ -2,7 +2,7 @@ import BrandMark from "@/components/BrandMark";
 import { getNotifications,type AppNotification } from "@/components/NotificationsDropdown";
 import { getUser,signOutFirebase } from "@/lib/auth";
 import { markNotificationsRead } from "@/lib/notifications";
-import { ArrowUpRight,Bell,ChevronRight,Compass,LogOut,Menu,Search,X } from "lucide-react";
+import { ArrowUpRight,Bell,Briefcase,ChevronRight,Compass,LogOut,Menu,Search,X } from "lucide-react";
 import { useEffect,useRef,useState,type ReactNode } from "react";
 import { Link,useLocation,useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -12,8 +12,9 @@ export default function DashboardShell({ children }: { children: ReactNode; role
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const workspace: WorkspaceRole = pathname.startsWith("/dashboard/hotel") ? "hotel" : pathname.startsWith("/admin") ? "admin" : pathname.startsWith("/dashboard/seller") ? "seller" : "buyer";
-  const links = WORKSPACE_NAV[workspace];
   const user = getUser();
+  const links = workspace !== "buyer" ? WORKSPACE_NAV[workspace] : [...WORKSPACE_NAV.buyer,
+    ...(user?.role === "seller" ? [{ label: "Seller studio", to: "/dashboard/seller", Icon: Briefcase, group: "Account" }] : user?.role === "buyer" ? [{ label: "Become a seller", to: "/register/seller", Icon: Briefcase, group: "Account" }] : [])];
   const [drawer, setDrawer] = useState(false);
   const [query, setQuery] = useState("");
   const [showNotifs, setShowNotifs] = useState(false);
@@ -50,7 +51,7 @@ export default function DashboardShell({ children }: { children: ReactNode; role
       <div className="workspace-type">{workspace === "admin" ? "ADMIN CONSOLE" : workspace === "hotel" ? "HOTEL STUDIO" : workspace === "seller" ? "SELLER STUDIO" : "YOUR PERSONAL SPACE"}</div>
       <nav className="workspace-links">{links.map((l, i) => <div key={l.to}>{(i === 0 || links[i - 1].group !== l.group) && <p className="nav-group">{l.group}</p>}<Link to={l.to} onClick={() => { setDrawer(false); setQuery(""); }} aria-current={isActive(l.to) ? "page" : undefined} className={isActive(l.to) ? "active" : ""}><l.Icon size={19} strokeWidth={1.7} /><span>{l.label}</span>{isActive(l.to) && <span className="nav-active-dot" />}</Link></div>)}</nav>
       <Link className="marketplace-return" to="/browse"><Compass size={18} />Explore marketplace<ArrowUpRight size={15} /></Link>
-      <div className="workspace-account"><span className="account-avatar">{user?.name?.charAt(0) ?? "N"}</span><div><strong>{user?.name ?? "Your account"}</strong><span>{workspace === "admin" ? "Administrator" : workspace === "seller" ? "Seller account" : "Buyer account"}</span></div><button aria-label="Sign out" onClick={async () => { try { await signOutFirebase(); navigate("/login"); } catch { toast.error("Could not sign out. Please try again."); } }}><LogOut size={18} /></button></div>
+      <div className="workspace-account"><span className="account-avatar">{user?.name?.charAt(0) ?? "N"}</span><div><strong>{user?.name ?? "Your account"}</strong><span>{workspace === "admin" ? "Administrator" : workspace === "seller" || user?.role === "seller" ? "Seller account" : "Buyer account"}</span></div><button aria-label="Sign out" onClick={async () => { try { await signOutFirebase(); navigate("/login"); } catch { toast.error("Could not sign out. Please try again."); } }}><LogOut size={18} /></button></div>
     </aside>
     <div className="workspace-main">
       <header className="workspace-header"><button ref={menuRef} className="workspace-menu" aria-label="Open workspace menu" aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={21} /></button><div className="workspace-breadcrumb"><span>{workspace === "admin" ? "Admin console" : workspace === "hotel" ? "Hotel studio" : workspace === "seller" ? "Seller studio" : "My workspace"}</span><ChevronRight size={13} /><strong>{page}</strong></div>

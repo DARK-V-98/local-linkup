@@ -1,19 +1,12 @@
 import { useLang } from "@/lib/lang";
 import AuthShell from "@/components/auth/AuthShell";
 import GoogleIcon from "@/components/auth/GoogleIcon";
-import { signInWithFirebase,signInWithGoogle } from "@/lib/auth";
+import { afterSignIn,signInWithFirebase,signInWithGoogle } from "@/lib/auth";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { safeRedirect } from "@/lib/validation";
 import { useState } from "react";
 import { Link,useNavigate,useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-
-const ROLE_DEST: Record<string, string> = {
-  developer: "/admin",
-  admin: "/admin",
-  seller: "/dashboard/seller",
-  buyer: "/dashboard/buyer",
-};
 
 export default function Login() {
   const { lang, tr } = useLang();
@@ -37,7 +30,7 @@ export default function Login() {
       const user = await signInWithFirebase(email, password);
       toast.success(`Welcome back, ${user.name.split(" ")[0]}! 👋`);
       // Return to the page the user was trying to reach, else their dashboard
-      navigate(redirect !== "/" ? redirect : ROLE_DEST[user.role] ?? "/");
+      navigate(afterSignIn(user, redirect));
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Sign in failed. Please try again.";
@@ -61,7 +54,7 @@ export default function Login() {
     try {
       const user = await signInWithGoogle();
       toast.success(`Welcome, ${user.name.split(" ")[0]}!`);
-      navigate(redirect !== "/" ? redirect : ROLE_DEST[user.role] ?? "/dashboard/buyer");
+      navigate(afterSignIn(user, redirect));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Google sign-in failed.";
       if (msg.includes("popup-closed")) {

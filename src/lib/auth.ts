@@ -72,13 +72,25 @@ export function hasAdminAccess(user = getUser()): boolean {
 export function resolveRole(email: string, storedRole: UserRole, emailVerified = false): UserRole {
     return emailVerified && email.trim().toLowerCase() === DEVELOPER_EMAIL ? "developer" : storedRole === "developer" ? "buyer" : storedRole;
 }
+/** Google accounts start with no phone number: they still have to choose buyer or seller and fill in the form. */
+export function needsSetup(user: AuthUser): boolean {
+    return user.role === "buyer" && !user.phone;
+}
+/** Where to go after signing in. */
+export function afterSignIn(user: AuthUser, redirect = "/"): string {
+    if (needsSetup(user) && !redirect.startsWith("/register/seller"))
+        return `/welcome?redirect=${encodeURIComponent(redirect)}`;
+    if (redirect !== "/")
+        return redirect;
+    return hasAdminAccess(user) ? "/admin" : user.role === "seller" ? "/dashboard/seller" : "/dashboard/buyer";
+}
 export function genUserId(): string {
     return "U" + Math.random().toString(36).substring(2, 10).toUpperCase();
 }
 // ─── Firebase Auth (async — used by Login, Register pages) ────────────────────
 // These functions are tree-shaken if Firebase is not configured.
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
-import { createUserProfile, ensureUserProfile } from "@/lib/firestore/users";
+import { createUserProfile, ensureUserProfile, updateUserProfile } from "@/lib/firestore/users";
 import { registrationSchema } from "@/lib/validation";
 export async function signInWithFirebase(email: string, password: string): Promise<AuthUser> {
     if (!isFirebaseConfigured) {
@@ -130,6 +142,36 @@ export async function ensureProfileForUser(firebaseUser: {
     return { ...profile, id: firebaseUser.uid, email, role: resolveRole(email, profile.role, firebaseUser.emailVerified), emailVerified: firebaseUser.emailVerified } as AuthUser;
 }
 // Registration creates a least-privilege profile before establishing the session.
+/** Reports the first problem in plain words instead of the validator's raw output. */
+function validated<T>(result: { success: true; data: T } | { success: false; error: { issues: { message: string }[] } }): T {
+    if (result.success === false)
+        throw new Error(result.error.issues[0].message);
+    return result.data;
+}
+const detailsSchema = registrationSchema.pick({ name: true, phone: true, district: true });
+type Details = { name: string; phone: string; district: string };
+type SellerDetails = Details & Pick<AuthUser, "sellerCategory" | "bio" | "sellerType" | "businessName">;
+async function saveOwnProfile(updates: Partial<Omit<AuthUser, "id">>): Promise<AuthUser> {
+    const user = getUser();
+    if (!user || auth.currentUser?.uid !== user.id)
+        throw new Error("Please sign in again.");
+    await updateUserProfile(user.id, updates);
+    const next = { ...user, ...updates };
+    setUser(next);
+    return next;
+}
+export async function finishBuyerSetup(details: Details): Promise<AuthUser> {
+    return saveOwnProfile(validated(detailsSchema.safeParse(details)) as Details);
+}
+/** Turns the signed-in buyer into an unverified seller. The account, bookings and messages stay the same. */
+export async function becomeSeller(details: SellerDetails): Promise<AuthUser> {
+    if (getUser()?.role !== "buyer")
+        throw new Error("Only a buyer account can become a seller.");
+    if (!details.sellerCategory?.trim())
+        throw new Error("Select a primary category.");
+    const checked = validated(detailsSchema.safeParse(details)) as Details;
+    return saveOwnProfile({ ...checked, role: "seller", verified: false, sellerCategory: details.sellerCategory, bio: details.bio ?? "", sellerType: details.sellerType ?? "individual", businessName: details.businessName ?? "" });
+}
 type RegistrationData = {
     name: string;
     email: string;
@@ -144,7 +186,7 @@ type RegistrationData = {
 async function register(data: RegistrationData, role: "buyer" | "seller"): Promise<AuthUser> {
     if (!isFirebaseConfigured)
         throw new Error("Registration is unavailable — Firebase is not configured.");
-    const parsed = registrationSchema.parse({ ...data, district: data.district ?? "Colombo" });
+    const parsed = validated(registrationSchema.safeParse({ ...data, district: data.district ?? "Colombo" }));
     if (role === "seller" && !data.sellerCategory?.trim())
         throw new Error("Select a primary category.");
     const { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut, deleteUser } = await import("firebase/auth");

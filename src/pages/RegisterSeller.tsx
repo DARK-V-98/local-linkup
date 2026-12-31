@@ -1,9 +1,13 @@
 import AuthShell from "@/components/auth/AuthShell";
+import GoogleIcon from "@/components/auth/GoogleIcon";
+import { PageLoader } from "@/components/auth/ProtectedRoute";
+import { useAuth } from "@/hooks/useAuth";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { useCategories } from "@/hooks/useCategories";
-import { getUser,signUpSeller } from "@/lib/auth";
+import { afterSignIn,becomeSeller,getUser,signInWithGoogle,signOutFirebase,signUpSeller,type AuthUser } from "@/lib/auth";
 import { submitVerification } from "@/lib/firestore/workflows";
 import { validateUpload } from "@/lib/validation";
-import { FormEvent,useState } from "react";
+import { FormEvent,useEffect,useState } from "react";
 import { Link,useNavigate,useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -26,6 +30,38 @@ export default function RegisterSeller() {
   });
 
   const totalSteps = 3;
+  const { newSellerApplications } = usePlatformSettings();
+
+  // A signed-in buyer upgrades their own account, so they need no email or password here.
+  const { user, loading: authLoading } = useAuth();
+  const [ready, setReady] = useState(false);
+  const [account, setAccount] = useState<AuthUser | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  useEffect(() => {
+    if (authLoading) return;
+    if (user?.role === "buyer") {
+      if (account?.id !== user.id) {
+        setAccount(user);
+        setStep1Data({ name: user.name, email: user.email, phone: user.phone ?? "", password: "" });
+      }
+    } else if (!user) setAccount(null);
+    // Checked on arrival only: the role also changes to seller while this form is being submitted.
+    else if (!ready) { navigate(afterSignIn(user), { replace: true }); return; }
+    setReady(true);
+  }, [user, authLoading, ready, account?.id, navigate]);
+
+  const handleGoogle = async () => {
+    setGoogleLoading(true);
+    try {
+      const signedIn = await signInWithGoogle();
+      if (signedIn.role !== "buyer") navigate(afterSignIn(signedIn));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Google sign-in failed.";
+      if (!message.includes("popup-closed")) toast.error(message);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const next = () => setStep((s) => Math.min(totalSteps, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
@@ -36,8 +72,14 @@ export default function RegisterSeller() {
 
     if (step === 1) {
       const name = data.get("name") as string;
-      const email = data.get("email") as string;
       const phone = data.get("phone") as string;
+      if (account) {
+        if (!name.trim() || !phone.trim()) { toast.error("Please fill in all required fields."); return; }
+        setStep1Data({ name, email: account.email, phone, password: "" });
+        next();
+        return;
+      }
+      const email = data.get("email") as string;
       const password = data.get("password") as string;
       const confirm = data.get("confirm") as string;
       if (!name || !email || !phone || !password) { toast.error("Please fill in all required fields."); return; }
@@ -75,10 +117,17 @@ export default function RegisterSeller() {
       const keys = type === "business" ? ["brnDoc","ownerId"] : ["idFront","idBack","selfie"];
       for (const key of keys) { const file=data.get(key); if (!(file instanceof File) || !file.size) throw new Error("Upload all required verification documents."); validateUpload(file); }
     } catch (error) { toast.error(error instanceof Error ? error.message : "Check your documents."); return; }
+    if (!newSellerApplications) { toast.error("New seller applications are paused right now. Please try again later."); return; }
     setLoading(true);
     try {
       const existing=getUser();
-      if (!existing || existing.email.toLowerCase() !== step1Data.email.trim().toLowerCase()) await signUpSeller({
+      if (account) {
+        // Already a seller here means only the document upload failed last time.
+        if (existing?.role !== "seller") await becomeSeller({
+          name: step1Data.name, phone: step1Data.phone, district: step2Data.city, sellerCategory: step2Data.category,
+          bio: step2Data.bio, sellerType: type, businessName: step2Data.businessName,
+        });
+      } else if (!existing || existing.email.toLowerCase() !== step1Data.email.trim().toLowerCase()) await signUpSeller({
         name: step1Data.name,
         email: step1Data.email,
         phone: step1Data.phone,
@@ -90,12 +139,12 @@ export default function RegisterSeller() {
         businessName: step2Data.businessName || undefined,
       });
       await submitVerification(data,{sellerType:type,businessRegistration:step2Data.brn,experience:step2Data.experience,skills:step2Data.skills,teamSize:step2Data.teamSize,website:step2Data.website,address:step2Data.address,taxNumber:String(data.get("tin") ?? "")});
-      toast.success("Application and documents saved for review. Check your email to verify ownership.");
+      toast.success(account ? "Your application and documents were sent for review." : "Application and documents saved for review. Check your email to verify ownership.");
       navigate(type === "business" && businessKind === "hotel" ? "/dashboard/hotel/property" : "/dashboard/seller");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Registration failed.";
       if (msg.includes("email-already-in-use")) {
-        toast.error("This email is already registered. Try signing in.");
+        toast.error("This email already has an account. Sign in first, then fill in this form. You keep the same account.");
       } else {
         toast.error(msg);
       }
@@ -104,13 +153,18 @@ export default function RegisterSeller() {
     }
   };
 
+  if (!ready) return <PageLoader />;
+
   return (
     <AuthShell
       eyebrow={<><i className="fas fa-briefcase" /> Become a Seller</>}
       title={<>Start earning on <span className="text-gradient-brand">Needlyy.</span></>}
       subtitle="Tell us about yourself and your business. Verification keeps the marketplace safe for everyone."
-      footer={
+      footer={account ? <Link to="/dashboard/buyer" className="font-bold text-foreground hover:text-primary">Continue as a buyer instead</Link> :
         <>
+          Already have an account?{" "}
+          <Link to="/login?redirect=%2Fregister%2Fseller" className="font-bold text-foreground hover:text-primary">Sign in</Link>
+          {" · "}
           Looking to hire instead?{" "}
           <Link to="/register/buyer" className="font-bold text-foreground hover:text-primary">Sign up as a buyer</Link>
         </>
@@ -127,17 +181,30 @@ export default function RegisterSeller() {
 
       <form onSubmit={onSubmit} className="mt-8 space-y-5">
         {step === 1 && (
-          <>
+          <div key={account?.id ?? "new"} className="space-y-5">
+            {account ? (
+              <p className="rounded-xl border border-border bg-slate-50 p-4 text-sm break-words">
+                You are signed in as <strong>{account.email}</strong>. This account will become a seller account, and your bookings and messages stay.{" "}
+                <button type="button" className="font-bold text-primary" onClick={() => void signOutFirebase().catch(() => toast.error("Could not sign out. Please try again."))}>Use another account</button>
+              </p>
+            ) : (
+              <>
+                <button type="button" disabled={googleLoading} onClick={handleGoogle} className="flex w-full items-center justify-center gap-2.5 rounded-full border border-border bg-background py-3 font-semibold transition hover:bg-foreground/5 disabled:opacity-60"><GoogleIcon />Continue with Google</button>
+                <p className="text-center text-xs text-muted-foreground">or fill in your details</p>
+              </>
+            )}
             <div className="grid md:grid-cols-2 gap-4">
               <Field label="Full name" name="name" autoComplete="name" defaultValue={step1Data.name} placeholder="Saman Perera" icon="fa-user" required />
               <Field label="Phone" name="phone" autoComplete="tel" defaultValue={step1Data.phone} placeholder="+94 77 123 4567" icon="fa-phone" type="tel" required />
             </div>
+            {!account && <>
             <Field label="Email" name="email" autoComplete="email" defaultValue={step1Data.email} placeholder="you@example.com" icon="fa-envelope" type="email" required />
             <div className="grid md:grid-cols-2 gap-4">
               <Field label="Password" name="password" autoComplete="new-password" defaultValue={step1Data.password} placeholder="••••••••" icon="fa-lock" type="password" required />
               <Field label="Confirm password" name="confirm" autoComplete="new-password" defaultValue={step1Data.password} placeholder="••••••••" icon="fa-lock" type="password" required />
             </div>
-          </>
+            </>}
+          </div>
         )}
 
         {step === 2 && type === "individual" && (

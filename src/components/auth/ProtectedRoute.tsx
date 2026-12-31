@@ -1,5 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
-import type { AuthUser } from "@/lib/auth";
+import { needsSetup, type AuthUser } from "@/lib/auth";
 import { ReactNode } from "react";
 import { Navigate,useLocation } from "react-router-dom";
 
@@ -19,6 +19,7 @@ export function PageLoader() {
  * Guards a route behind authentication and (optionally) a set of roles.
  *
  * - Not signed in  → redirect to /login?redirect=<current path>
+ * - Setup unfinished → /welcome, to choose buyer or seller
  * - Wrong role     → redirect to that user's own dashboard
  */
 export default function ProtectedRoute({
@@ -37,6 +38,9 @@ export default function ProtectedRoute({
     const redirect = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?redirect=${redirect}`} replace />;
   }
+
+  // First Google sign-in: choose buyer or seller before using any account page.
+  if (needsSetup(user)) return <Navigate to={`/welcome?redirect=${encodeURIComponent(location.pathname + location.search)}`} replace />;
 
   if (roles && !roles.includes(user.role)) {
     const home: Record<Role, string> = {

@@ -31,6 +31,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, WorkspaceLink[]> = {
     { label: "Analytics", to: "/dashboard/seller/analytics", Icon: BarChart3, group: "Your business" },
     { label: "Identity verification", to: "/dashboard/seller/verification", Icon: ShieldCheck, group: "Account" },
     { label: "Earnings", to: "/dashboard/seller/earnings", Icon: Wallet, group: "Account" },
+    { label: "Services I booked", to: "/dashboard/buyer", Icon: Heart, group: "Account" },
     { label: "Settings", to: "/dashboard/seller/settings", Icon: Settings, group: "Account" },
   ],
   admin: [
