@@ -11,8 +11,6 @@ export default function BottomCTA() {
   return (
     <section className="container mx-auto pb-12 md:pb-20">
       <div className="relative bg-slate-900 rounded-[2.5rem] p-8 sm:p-12 md:p-16 text-center overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[40rem] h-[40rem] bg-primary/20 blur-3xl rounded-full" />
-        <div className="absolute inset-0 dot-pattern-light opacity-30" />
         <div className="relative">
           <h2 className="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight max-w-2xl mx-auto leading-tight">
             Ready to get something <span className="text-gradient-brand">amazing</span> done?

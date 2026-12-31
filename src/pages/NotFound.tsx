@@ -21,14 +21,7 @@ export default function NotFound() {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen bg-gradient-hero flex flex-col items-center justify-center px-4 text-center relative overflow-hidden">
-      {/* Background accents */}
-      <div className="absolute top-20 left-20 w-96 h-96 bg-primary/10 blur-3xl rounded-full animate-morph pointer-events-none" />
-      <div
-        className="absolute bottom-20 right-20 w-72 h-72 bg-secondary/10 blur-3xl rounded-full animate-morph pointer-events-none"
-        style={{ animationDelay: "1.5s" }}
-      />
-      <div className="absolute inset-0 grid-overlay opacity-20 pointer-events-none" />
+    <div className="min-h-screen bg-white flex flex-col items-center justify-center px-4 text-center relative overflow-hidden">
 
       <div className="relative max-w-lg mx-auto w-full">
         {/* Giant 404 with floating icon overlay */}

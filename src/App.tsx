@@ -42,6 +42,7 @@ const SellerOrders = lazy(() => import("./pages/dashboard/seller/SellerOrders.ts
 const BuyerOrders = lazy(() => import("./pages/dashboard/buyer/BuyerOrders.tsx"));
 const VendorProfile = lazy(() => import("./pages/VendorProfile.tsx"));
 const Emergency = lazy(() => import("./pages/Emergency.tsx"));
+const Pricing = lazy(() => import("./pages/Pricing.tsx"));
 const Overseas = lazy(() => import("./pages/Overseas.tsx"));
 const PostRequest = lazy(() => import("./pages/PostRequest.tsx"));
 const AdminVerifications = lazy(() => import("./pages/admin/Verifications.tsx"));
@@ -121,6 +122,7 @@ const App = () => (
               <Route path="/booking/confirm/:id" element={authed(<BookingConfirm />)} />
               <Route path="/vendor/:vendorSlug" element={<VendorProfile />} />
               <Route path="/emergency" element={<Emergency />} />
+              <Route path="/pricing" element={<Pricing />} />
               <Route path="/overseas" element={<Overseas />} />
               <Route path="/post-request" element={<PostRequest />} />
               <Route path="/admin/verifications" element={admin(<AdminVerifications />)} />

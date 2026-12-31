@@ -117,10 +117,7 @@ export default function Overseas() {
       <div className="pb-10">
 
         {/* Hero */}
-        <section className="relative py-20 md:py-32 overflow-hidden bg-gradient-hero">
-          <div className="absolute inset-0 grid-overlay opacity-30 pointer-events-none" />
-          <div className="absolute -top-20 -right-20 w-96 h-96 bg-primary/10 blur-3xl rounded-full animate-morph" />
-          <div className="absolute bottom-0 -left-20 w-80 h-80 bg-secondary/10 blur-3xl rounded-full animate-morph" style={{ animationDelay: "-5s" }} />
+        <section className="relative py-20 md:py-32 overflow-hidden bg-white">
           <div className="container mx-auto px-4 relative text-center max-w-4xl">
             <div className="flex flex-wrap justify-center gap-2 mb-6">
               {COUNTRIES.map((c) => (

@@ -68,7 +68,6 @@ export default function TrustSection() {
 
         {/* Bottom trust bar */}
         <div className="mt-12 bg-slate-900 rounded-[2rem] px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-6 relative overflow-hidden">
-          <div className="absolute inset-0 dot-pattern-light opacity-20" />
           <div className="relative flex flex-wrap justify-center sm:justify-start gap-6">
             {badges.map((b) => (
               <span key={b.label} className="flex items-center gap-2 text-white text-sm font-semibold">

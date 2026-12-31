@@ -59,10 +59,10 @@ export default function PostComposer() {
   // ── Expanded compose form ────────────────────────────────────────────────
   if (open && user) {
     return (
-      <div className="bg-card border border-border rounded-3xl p-5 shadow-soft">
+      <div className="bg-card border border-border rounded-xl p-5">
         {/* Author row */}
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-11 h-11 rounded-full bg-gradient-brand grid place-items-center text-primary-foreground font-bold text-lg shrink-0">
+          <div className="w-11 h-11 rounded-full bg-primary grid place-items-center text-primary-foreground font-bold text-lg shrink-0">
             {initial}
           </div>
           <div className="flex-1 min-w-0">
@@ -83,7 +83,7 @@ export default function PostComposer() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Service title (e.g. Professional Logo Design)"
-            className="w-full bg-muted rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:font-normal placeholder:text-muted-foreground/60"
+            className="w-full bg-muted rounded-lg px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:font-normal placeholder:text-muted-foreground/60"
             required
             maxLength={80}
           />
@@ -93,7 +93,7 @@ export default function PostComposer() {
             onChange={(e) => setDesc(e.target.value)}
             placeholder="Describe what you offer, your experience, and why buyers should choose you…"
             rows={3}
-            className="w-full bg-muted rounded-2xl px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/60"
+            className="w-full bg-muted rounded-lg px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/60"
             required
             maxLength={400}
           />
@@ -103,7 +103,7 @@ export default function PostComposer() {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-muted rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none"
+                className="w-full bg-muted rounded-lg px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none"
               >
                 <option value="">Category…</option>
                 {categories.map((c) => (
@@ -120,7 +120,7 @@ export default function PostComposer() {
                 placeholder="0"
                 type="number"
                 min={0}
-                className="w-full bg-muted rounded-2xl pl-10 pr-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 [appearance:textfield]"
+                className="w-full bg-muted rounded-lg pl-10 pr-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 [appearance:textfield]"
               />
             </div>
           </div>
@@ -142,14 +142,14 @@ export default function PostComposer() {
             <div className="flex-1" />
             <button
               disabled={submitting || !title.trim() || !desc.trim()}
-              className="bg-gradient-brand text-primary-foreground px-5 py-2.5 rounded-full text-sm font-bold shadow-glow hover:scale-105 transition disabled:opacity-50 disabled:scale-100 flex items-center gap-2"
+              className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-green-700 transition disabled:opacity-50 flex items-center gap-2"
             >
               {submitting ? (
                 <i className="fas fa-spinner fa-spin text-xs" />
               ) : (
                 <i className="fas fa-paper-plane text-xs" />
               )}
-              Post
+              Post Now
             </button>
           </div>
         </form>
@@ -159,9 +159,9 @@ export default function PostComposer() {
 
   // ── Collapsed / guest state ──────────────────────────────────────────────
   return (
-    <div className="bg-card border border-border rounded-3xl p-5 shadow-soft">
+    <div className="bg-card border border-border rounded-xl p-5">
       <div className="flex items-center gap-3">
-        <div className="w-11 h-11 rounded-full bg-gradient-brand grid place-items-center text-primary-foreground font-bold text-lg shrink-0">
+        <div className="w-11 h-11 rounded-full bg-primary grid place-items-center text-primary-foreground font-bold text-lg shrink-0">
           {user ? initial : <i className="fas fa-user text-sm" />}
         </div>
         {user ? (

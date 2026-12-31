@@ -136,26 +136,6 @@ export default function PostRequest() {
                 </button>
               </div>
             </div>
-
-            {/* Stats strip */}
-            <div className="flex flex-wrap gap-6 mt-8">
-              {[
-                { icon: "fa-file-circle-plus", val: "1,240+", label: "Requests Posted" },
-                { icon: "fa-user-tie", val: "380+", label: "Active Pros" },
-                { icon: "fa-clock", val: "< 2 hrs", label: "Avg. First Quote" },
-                { icon: "fa-star", val: "4.8 / 5", label: "Avg. Satisfaction" },
-              ].map((s) => (
-                <div key={s.label} className="flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-xl bg-primary/10 grid place-items-center text-primary">
-                    <i className={`fas ${s.icon} text-sm`} />
-                  </span>
-                  <div>
-                    <div className="font-black text-foreground text-sm leading-none">{s.val}</div>
-                    <div className="text-xs text-muted-foreground">{s.label}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -167,7 +147,7 @@ export default function PostRequest() {
               <select
                 value={filterCat}
                 onChange={(e) => setFilterCat(e.target.value)}
-                className="bg-background border border-border rounded-xl px-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                className="max-w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="all">All Categories</option>
                 {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
@@ -175,7 +155,7 @@ export default function PostRequest() {
               <select
                 value={filterDistrict}
                 onChange={(e) => setFilterDistrict(e.target.value)}
-                className="bg-background border border-border rounded-xl px-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                className="max-w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="all">All Districts</option>
                 {SL_DISTRICTS.filter((d) => d !== "Online").map((d) => <option key={d} value={d}>{d}</option>)}

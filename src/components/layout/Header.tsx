@@ -1,380 +1,326 @@
-import NotificationsDropdown from "@/components/NotificationsDropdown";
-import { useBookings } from "@/hooks/useBookings";
+import BrandMark from "@/components/BrandMark";
+import { AppNotification,getNotifications } from "@/components/NotificationsDropdown";
+import ServiceSearch from "@/components/ServiceSearch";
+import ServicesMenu from "@/components/layout/ServicesMenu";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { AuthUser,getUser,signOutFirebase } from "@/lib/auth";
 import { LANG_LABELS,Lang,getLang,setLang } from "@/lib/lang";
+import { markNotificationsRead } from "@/lib/notifications";
+import { Bell,ChevronDown,Menu,X } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
-import { Link,NavLink,useNavigate } from "react-router-dom";
+import { Link,NavLink,useLocation,useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-const navItems = [
-  { to: "/", label: "Home" },
-  { to: "/browse", label: "Browse" },
-  { to: "/post-request", label: "Post a Job" },
-  { to: "/overseas", label: "Overseas" },
-  { to: "/feed", label: "Feed" },
-  { to: "/about", label: "About" },
+interface NavItem {
+  to: string;
+  label: string;
+}
+
+const NAV: (NavItem & { hideOnBrowse?: boolean })[] = [
+  { to: "/feed", label: "Live Feed", hideOnBrowse: true },
+  { to: "/overseas", label: "Overseas Care", hideOnBrowse: true },
+  { to: "/emergency", label: "Emergency Help" },
+  { to: "/hotels", label: "Hotels", hideOnBrowse: true },
 ];
 
 const ROLE_DASHBOARD: Record<string, string> = {
+  developer: "/admin",
   buyer: "/dashboard/buyer",
   seller: "/dashboard/seller",
   admin: "/admin",
 };
 
-const ROLE_QUICK_LINKS: Record<string, Array<{ icon: string; label: string; to: string }>> = {
+const ROLE_QUICK_LINKS: Record<string, NavItem[]> = {
   buyer: [
-    { icon: "fa-bag-shopping", label: "My Bookings", to: "/dashboard/buyer/orders" },
-    { icon: "fa-heart", label: "Saved Sellers", to: "/dashboard/buyer/saved" },
+    { to: "/dashboard/buyer", label: "Dashboard" },
+    { to: "/dashboard/buyer/orders", label: "My Bookings" },
+    { to: "/dashboard/buyer/saved", label: "Saved" },
   ],
   seller: [
-    { icon: "fa-briefcase", label: "My Services", to: "/dashboard/seller/services" },
-    { icon: "fa-inbox", label: "Inbox", to: "/dashboard/seller/inbox" },
+    { to: "/dashboard/seller", label: "Dashboard" },
+    { to: "/dashboard/seller/services", label: "My Services" },
+    { to: "/dashboard/seller/inbox", label: "Inbox" },
   ],
   admin: [
-    { icon: "fa-user-check", label: "Verifications", to: "/admin/verifications" },
-    { icon: "fa-users", label: "User Management", to: "/admin/users" },
+    { to: "/admin", label: "Dashboard" },
+    { to: "/admin/verifications", label: "Verifications" },
+    { to: "/admin/users", label: "Users" },
   ],
 };
 
+const TYPE_ICON: Record<AppNotification["type"], { icon: string; color: string; bg: string }> = {
+  booking_new: { icon: "fa-cart-shopping", color: "text-blue-600", bg: "bg-blue-50" },
+  booking_confirmed: { icon: "fa-circle-check", color: "text-emerald-600", bg: "bg-emerald-50" },
+  booking_completed: { icon: "fa-flag-checkered", color: "text-violet-600", bg: "bg-violet-50" },
+  message: { icon: "fa-envelope", color: "text-sky-600", bg: "bg-sky-50" },
+  review: { icon: "fa-star", color: "text-amber-500", bg: "bg-amber-50" },
+};
+
+function timeAgo(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))} min ago`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} hr ago`;
+  if (diff < 172_800_000) return "Yesterday";
+  return `${Math.floor(diff / 86_400_000)} days ago`;
+}
+
+/** Site-wide top navigation. */
 export default function Header() {
   const navigate = useNavigate();
-  const [scrolled, setScrolled] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [lang, setLangState] = useState<Lang>(getLang());
+  const { siteName } = usePlatformSettings();
+  const { pathname } = useLocation();
+  const [user, setUserState] = useState<AuthUser | null>(() => getUser());
+  const [lang, setLangState] = useState<Lang>(() => getLang());
+  const [showServices, setShowServices] = useState(false);
+  const [showMobile, setShowMobile] = useState(false);
   const [showLang, setShowLang] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showMobileSearch, setShowMobileSearch] = useState(false);
-  const [mobileQ, setMobileQ] = useState("");
-  const {bookings}=useBookings(user?.role === "seller" ? "seller" : "buyer");
-  const pendingCount=bookings.filter(booking=>booking.status==="pending").length;
-  const userMenuRef = useRef<HTMLDivElement>(null);
+  const [notifs, setNotifs] = useState<AppNotification[]>(() => getNotifications());
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const servicesRef = useRef<HTMLDivElement>(null);
+  const notifsRef = useRef<HTMLDivElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
+  const userRef = useRef<HTMLDivElement>(null);
 
+  const unread = notifs.filter((n) => !n.read).length;
+  const onBrowse = pathname === "/browse";
+
+  /* keep auth + notifications in sync */
   useEffect(() => {
-    setUser(getUser());
-    const onAuthChange = () => setUser(getUser());
-    window.addEventListener("storage", onAuthChange);
-    window.addEventListener("needly-auth-change", onAuthChange);
+    const syncAuth = () => setUserState(getUser());
+    const syncNotifs = () => setNotifs(getNotifications());
+    window.addEventListener("needly-auth-change", syncAuth);
+    window.addEventListener("needly-notifications-change", syncNotifs);
     return () => {
-      window.removeEventListener("storage", onAuthChange);
-      window.removeEventListener("needly-auth-change", onAuthChange);
+      window.removeEventListener("needly-auth-change", syncAuth);
+      window.removeEventListener("needly-notifications-change", syncNotifs);
     };
   }, []);
 
-  // Close user menu on outside click
+  /* outside click and Escape close the menus */
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
-        setShowUserMenu(false);
-      }
+    const onDown = (e: MouseEvent) => {
+      const outside = (ref: React.RefObject<HTMLDivElement>) => ref.current && !ref.current.contains(e.target as Node);
+      if (outside(servicesRef)) setShowServices(false);
+      if (outside(notifsRef)) setShowNotifs(false);
+      if (outside(langRef)) setShowLang(false);
+      if (outside(userRef)) setShowUserMenu(false);
     };
-    if (showUserMenu) document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [showUserMenu]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setShowServices(false); setShowNotifs(false); setShowLang(false); setShowUserMenu(false); setShowMobile(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, []);
 
-  const handleSignOut = async () => {
-    try { await signOutFirebase(); } catch { toast.error("Could not sign out."); return; }
-    setUser(null);
-    setShowUserMenu(false);
-    setOpen(false);
-    toast.success("Signed out. See you soon!");
-    navigate("/");
-  };
+  useEffect(() => { setShowMobile(false); setShowServices(false); }, [pathname]);
 
-  const switchLang = (l: Lang) => {
+  const pickLang = (l: Lang) => {
     setLang(l);
     setLangState(l);
     setShowLang(false);
   };
 
-  const dashboardTo = user ? (ROLE_DASHBOARD[user.role] ?? "/dashboard/buyer") : "/login";
-  const settingsTo = user ? `${dashboardTo}/settings` : "/login";
+  const markAllRead=()=>{void markNotificationsRead().catch(()=>toast.error("Could not update notifications."));};
+  const markRead=(id:string)=>{void markNotificationsRead(id).catch(()=>toast.error("Could not update notifications."));};
+
+  const handleSignOut = async () => {
+    try { await signOutFirebase(); } catch { toast.error("Could not sign out."); return; }
+    setShowUserMenu(false);
+    navigate("/");
+  };
+
+  const userInitial = user?.name?.charAt(0)?.toUpperCase() ?? "U";
+  const dashboardLink = user ? ROLE_DASHBOARD[user.role] ?? "/" : "/login";
+  const quickLinks = user ? ROLE_QUICK_LINKS[user.role] ?? [] : [];
+  const canBecomeProvider = !user || user.role === "buyer";
+  const navClass = ({ isActive }: { isActive: boolean }) =>
+    `whitespace-nowrap text-sm font-medium transition hover:text-primary ${isActive ? "text-green-700" : "text-slate-800"}`;
 
   return (
-    <header
-      className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-background/80 backdrop-blur-xl border-b border-border shadow-soft" : "bg-transparent"
-      }`}
-    >
-      <div className="container mx-auto flex h-16 md:h-20 items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-2 group shrink-0">
-          <img src="/logo.png" alt="Needlyy" className="h-12 md:h-14 w-auto object-contain transition-transform duration-300 group-hover:scale-105" />
+    <header className="sticky top-0 z-50 bg-white border-b border-slate-200">
+      <div className={`mx-auto flex items-center gap-4 xl:gap-6 h-[68px] px-4 md:px-6 ${onBrowse ? "" : "max-w-[1240px]"}`}>
+        <Link to="/" className="flex items-center gap-2 shrink-0 font-display text-[22px] font-semibold tracking-tight text-slate-900">
+          <BrandMark size={34} />{siteName}
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1">
-          {navItems.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              className={({ isActive }) =>
-                `px-4 py-2 rounded-full text-sm font-semibold transition ${isActive ? "bg-foreground/5 text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-foreground/5"}`
-              }
-              end={n.to === "/"}
+        {onBrowse && <ServiceSearch className="hidden xl:flex flex-1 min-w-[340px] max-w-[470px]" />}
+
+        <nav aria-label="Main" className="hidden lg:flex items-center gap-4 xl:gap-6">
+          <div className="relative" ref={servicesRef}>
+            <button
+              type="button"
+              aria-expanded={showServices}
+              onClick={() => setShowServices((v) => !v)}
+              className={`inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium transition hover:text-primary ${showServices || onBrowse ? "text-green-700" : "text-slate-800"}`}
             >
-              {n.label}
-            </NavLink>
-          ))}
+              Browse Services <ChevronDown size={15} className={`transition ${showServices ? "rotate-180" : ""}`} />
+            </button>
+            {showServices && <div className="absolute left-0 top-full pt-4 -ml-40"><ServicesMenu onNavigate={() => setShowServices(false)} /></div>}
+          </div>
+          {NAV.map((item) => <NavLink key={item.to} to={item.to} className={(s) => `${navClass(s)} ${onBrowse && item.hideOnBrowse ? "xl:hidden 2xl:inline" : ""}`}>{item.label}</NavLink>)}
+          {canBecomeProvider && <NavLink to="/register/seller" className={navClass}>Become a Provider</NavLink>}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2">
-          {/* Language toggle */}
-          <div className="relative">
-            <button
-              onClick={() => setShowLang(!showLang)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-border text-xs font-bold hover:bg-foreground/5 transition"
-            >
-              <i className="fas fa-globe text-primary text-[10px]" />
-              {LANG_LABELS[lang]}
-              <i className="fas fa-chevron-down text-[8px] text-muted-foreground" />
-            </button>
-            {showLang && (
-              <div className="absolute right-0 top-full mt-2 bg-background border border-border rounded-2xl shadow-glass overflow-hidden z-50">
-                {(["en", "si", "ta"] as Lang[]).map((l) => (
-                  <button
-                    key={l}
-                    onClick={() => switchLang(l)}
-                    className={`w-full px-5 py-2.5 text-xs font-bold text-left hover:bg-foreground/5 transition whitespace-nowrap ${lang === l ? "text-primary" : "text-foreground"}`}
-                  >
-                    {l === "en" ? "🇬🇧 English" : l === "si" ? "🇱🇰 සිංහල" : "🇱🇰 தமிழ்"}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Emergency */}
-          <Link
-            to="/emergency"
-            className="inline-flex items-center gap-1.5 text-red-600 border border-red-200 bg-red-50 hover:bg-red-100 px-4 py-2 rounded-full text-xs font-bold transition"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-            Emergency
-          </Link>
-
-          {user ? (
-            <>
-            <NotificationsDropdown />
-            <div className="relative" ref={userMenuRef}>
-              {/* Trigger pill */}
+        <div className="flex items-center gap-2 ml-auto shrink-0">
+            {/* Language */}
+            <div className={`relative hidden ${onBrowse ? "2xl:block" : "xl:block"}`} ref={langRef}>
               <button
-                onClick={() => setShowUserMenu(!showUserMenu)}
-                className="flex items-center gap-2.5 bg-foreground/5 hover:bg-foreground/10 px-3 py-2 rounded-full transition"
+                onClick={() => setShowLang((v) => !v)}
+                className="h-10 px-3 rounded-full bg-slate-100 hover:bg-slate-200 grid place-items-center text-sm font-bold text-slate-700 transition"
               >
-                <span className="relative grid place-items-center w-7 h-7 rounded-full bg-gradient-brand text-primary-foreground text-xs font-black">
-                  {user.name.charAt(0).toUpperCase()}
-                  {pendingCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-black grid place-items-center border-2 border-background">
-                      {pendingCount > 9 ? "9+" : pendingCount}
-                    </span>
-                  )}
+                <span className="flex items-center gap-1.5">
+                  <i className="fas fa-globe text-slate-400 text-xs" />
+                  {LANG_LABELS[lang]}
                 </span>
-                <span className="text-sm font-semibold max-w-[100px] truncate">{user.name.split(" ")[0]}</span>
-                <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md ${
-                  user.role === "developer" ? "bg-amber-100 text-amber-700"
-                    : user.role === "admin" ? "bg-red-100 text-red-600"
-                    : user.role === "seller" ? "bg-violet-100 text-violet-600"
-                    : "bg-emerald-100 text-emerald-600"}`}>
-                  {user.role}
-                </span>
-                <i className={`fas fa-chevron-down text-[8px] text-muted-foreground transition-transform duration-200 ${showUserMenu ? "rotate-180" : ""}`} />
               </button>
-
-              {/* Dropdown */}
-              {showUserMenu && (
-                <div className="absolute right-0 top-full mt-2 w-60 bg-background border border-border rounded-2xl shadow-glass overflow-hidden z-50 animate-in fade-in-0 slide-in-from-top-2 duration-150">
-                  {/* User info header */}
-                  <div className="px-4 py-3 border-b border-border/50 bg-foreground/[0.02]">
-                    <div className="font-bold text-sm text-foreground truncate">{user.name}</div>
-                    <div className="text-xs text-muted-foreground truncate">{user.email}</div>
-                  </div>
-
-                  <div className="p-2 space-y-0.5">
-                    {/* Dashboard */}
-                    <Link
-                      to={dashboardTo}
-                      onClick={() => setShowUserMenu(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-foreground/5 transition group"
-                    >
-                      <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary grid place-items-center group-hover:bg-primary group-hover:text-primary-foreground transition">
-                        <i className="fas fa-house text-xs" />
-                      </span>
-                      <span className="text-sm font-semibold">My Dashboard</span>
-                    </Link>
-
-                    {/* Role-specific links */}
-                    {(ROLE_QUICK_LINKS[user.role] ?? []).map(({ icon, label, to }) => (
-                      <Link
-                        key={to}
-                        to={to}
-                        onClick={() => setShowUserMenu(false)}
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-foreground/5 transition group"
-                      >
-                        <span className="w-8 h-8 rounded-xl bg-foreground/5 text-muted-foreground grid place-items-center group-hover:bg-foreground/10 transition">
-                          <i className={`fas ${icon} text-xs`} />
-                        </span>
-                        <span className="text-sm font-semibold">{label}</span>
-                      </Link>
-                    ))}
-
-                    {/* Settings */}
-                    <Link
-                      to={settingsTo}
-                      onClick={() => setShowUserMenu(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-foreground/5 transition group"
-                    >
-                      <span className="w-8 h-8 rounded-xl bg-foreground/5 text-muted-foreground grid place-items-center group-hover:bg-foreground/10 transition">
-                        <i className="fas fa-gear text-xs" />
-                      </span>
-                      <span className="text-sm font-semibold">Settings</span>
-                    </Link>
-                  </div>
-
-                  {/* Sign out */}
-                  <div className="border-t border-border/50 p-2">
+              {showLang && (
+                <div className="absolute right-0 top-full mt-2 w-32 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-50">
+                  {(Object.keys(LANG_LABELS) as Lang[]).map((l) => (
                     <button
-                      onClick={handleSignOut}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 transition group text-left"
+                      key={l}
+                      onClick={() => pickLang(l)}
+                      className={`block w-full text-left px-4 py-2 text-sm font-semibold hover:bg-slate-50 ${
+                        lang === l ? "text-primary" : "text-slate-700"
+                      }`}
                     >
-                      <span className="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 grid place-items-center group-hover:bg-rose-100 transition">
-                        <i className="fas fa-right-from-bracket text-xs" />
-                      </span>
-                      <span className="text-sm font-semibold text-rose-500">Sign Out</span>
+                      {LANG_LABELS[l]}
                     </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {user && (
+            <div className="relative" ref={notifsRef}>
+              <button
+                onClick={() => setShowNotifs((v) => !v)}
+                className="relative w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 grid place-items-center transition"
+                aria-label="Notifications"
+              >
+                <Bell size={18} className="text-slate-600" />
+                {unread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-primary text-primary-foreground text-[9px] font-black rounded-full grid place-items-center px-1 border-2 border-white">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                )}
+              </button>
+              {showNotifs && (
+                <div className="absolute right-0 top-full mt-3 w-80 max-w-[calc(100vw-32px)] bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                    <span className="font-black text-slate-900 text-sm">Notifications</span>
+                    {unread > 0 && (
+                      <button onClick={markAllRead} className="text-[11px] font-bold text-primary hover:underline">
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-50">
+                    {notifs.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-slate-400 text-xs font-semibold">No notifications yet</div>
+                    ) : (
+                      notifs.map((n) => {
+                        const cfg = TYPE_ICON[n.type] ?? TYPE_ICON.message;
+                        return (
+                          <div
+                            key={n.id}
+                            onClick={() => markRead(n.id)}
+                            className={`flex items-start gap-3 px-4 py-3.5 cursor-pointer hover:bg-slate-50 transition ${
+                              !n.read ? "bg-blue-50/40" : ""
+                            }`}
+                          >
+                            <span className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 mt-0.5 ${cfg.bg}`}>
+                              <i className={`fas ${cfg.icon} text-sm ${cfg.color}`} />
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className={`text-xs font-black ${n.read ? "text-slate-700" : "text-slate-900"}`}>
+                                  {n.title}
+                                </span>
+                                {!n.read && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
+                              </div>
+                              <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{n.body}</p>
+                              <span className="text-[10px] text-slate-400 font-semibold mt-1 block">{timeAgo(n.createdAt)}</span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}
             </div>
-            </>) : (
-            <>
-              <Link to="/login" className="text-sm font-semibold text-foreground hover:text-primary transition">
-                Sign in
-              </Link>
-              <Link
-                to="/role-selection?mode=register"
-                className="inline-flex items-center gap-2 bg-gradient-brand text-primary-foreground px-5 py-2.5 rounded-full text-sm font-bold shadow-glow hover:scale-105 transition"
-              >
-                <i className="fas fa-rocket" /> Join Needlyy
-              </Link>
-            </>
-          )}
-        </div>
-
-        <div className="md:hidden flex items-center gap-2">
-          <button
-            onClick={() => setShowMobileSearch(!showMobileSearch)}
-            className="grid place-items-center w-10 h-10 rounded-xl bg-foreground/5"
-            aria-label="Search"
-          >
-            <i className="fas fa-magnifying-glass text-sm" />
-          </button>
-          <button
-            onClick={() => setOpen(!open)}
-            className="relative grid place-items-center w-10 h-10 rounded-xl bg-foreground/5"
-            aria-label="Toggle menu"
-          >
-            <i className={`fas ${open ? "fa-xmark" : "fa-bars"}`} />
-            {pendingCount > 0 && !open && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-black grid place-items-center border-2 border-background">
-                {pendingCount > 9 ? "9+" : pendingCount}
-              </span>
             )}
-          </button>
+
+            {user ? (
+              <div className="relative" ref={userRef}>
+                <button
+                  onClick={() => setShowUserMenu((v) => !v)}
+                  className="flex items-center gap-2 h-10 pl-1 pr-1 sm:pr-3 rounded-full bg-slate-100 hover:bg-slate-200 transition"
+                >
+                  <div className="w-8 h-8 rounded-full bg-gradient-brand grid place-items-center text-white font-black text-sm">
+                    {userInitial}
+                  </div>
+                  <span className="hidden sm:block text-sm font-bold text-slate-800 max-w-[90px] truncate">
+                    {user.name.split(" ")[0]}
+                  </span>
+                  <i className="fas fa-chevron-down text-[10px] text-slate-400 hidden sm:block" />
+                </button>
+                {showUserMenu && (
+                  <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-50">
+                    <Link
+                      to={dashboardLink}
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <i className="fas fa-gauge-high w-4 text-slate-400" /> Dashboard
+                    </Link>
+                    {quickLinks.slice(1).map((item) => (
+                      <Link key={item.to} to={item.to} onClick={() => setShowUserMenu(false)} className="block px-4 py-2.5 pl-11 text-sm font-semibold text-slate-700 hover:bg-slate-50">{item.label}</Link>
+                    ))}
+                    <Link
+                      to={`/dashboard/${user.role === "seller" ? "seller" : "buyer"}/settings`}
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <i className="fas fa-gear w-4 text-slate-400" /> Settings
+                    </Link>
+                    <div className="h-px bg-slate-100 my-1" />
+                    <button
+                      onClick={handleSignOut}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full text-left text-sm font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      <i className="fas fa-right-from-bracket w-4" /> Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link to="/login" className="hidden sm:grid h-10 px-3 place-items-center text-sm font-medium text-slate-900 hover:text-primary whitespace-nowrap">Sign In</Link>
+            )}
+            <Link to="/post-request" className="hidden sm:grid h-10 px-4 place-items-center rounded-sm bg-secondary hover:bg-blue-700 text-white text-sm font-semibold whitespace-nowrap transition">Post a Task</Link>
+            <button type="button" className="lg:hidden grid place-items-center w-11 h-11 -mr-2 text-slate-800" aria-expanded={showMobile} aria-label={showMobile ? "Close menu" : "Open menu"} onClick={() => setShowMobile((v) => !v)}>
+              {showMobile ? <X size={24} /> : <Menu size={24} />}
+            </button>
         </div>
       </div>
 
-      {showMobileSearch && (
-        <div className="md:hidden bg-background/95 backdrop-blur-xl border-t border-border px-4 py-3">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (mobileQ.trim()) {
-                setShowMobileSearch(false);
-                navigate(`/browse?q=${encodeURIComponent(mobileQ.trim())}`);
-                setMobileQ("");
-              }
-            }}
-            className="flex items-center gap-2"
-          >
-            <div className="flex-1 flex items-center gap-2 bg-foreground/5 rounded-xl px-4 py-2.5">
-              <i className="fas fa-magnifying-glass text-muted-foreground text-sm" />
-              <input
-                autoFocus
-                value={mobileQ}
-                onChange={(e) => setMobileQ(e.target.value)}
-                placeholder="Search services..."
-                className="bg-transparent outline-none flex-1 text-sm"
-              />
-            </div>
-            <button type="submit" className="bg-gradient-brand text-primary-foreground px-4 py-2.5 rounded-xl font-bold text-sm">
-              Go
-            </button>
-          </form>
-        </div>
-      )}
-
-      {open && (
-        <div className="md:hidden bg-background/95 backdrop-blur-xl border-t border-border">
-          <div className="container mx-auto py-4 flex flex-col gap-1">
-            {navItems.map((n) => (
-              <Link key={n.to} to={n.to} onClick={() => setOpen(false)} className="px-4 py-3 rounded-xl hover:bg-foreground/5 font-semibold">
-                {n.label}
-              </Link>
-            ))}
-            <Link to="/emergency" onClick={() => setOpen(false)} className="px-4 py-3 rounded-xl font-semibold text-red-500 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" /> Emergency
-            </Link>
-            <div className="border-t border-border my-2" />
-            {user ? (
-              <>
-                {/* User info */}
-                <div className="px-4 py-2 flex items-center gap-3">
-                  <span className="grid place-items-center w-9 h-9 rounded-full bg-gradient-brand text-primary-foreground text-sm font-black shrink-0">
-                    {user.name.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm truncate">{user.name}</div>
-                    <div className="text-xs text-muted-foreground truncate">{user.email}</div>
-                  </div>
-                </div>
-                <Link to={dashboardTo} onClick={() => setOpen(false)} className="px-4 py-3 rounded-xl hover:bg-foreground/5 font-semibold flex items-center gap-2">
-                  <i className="fas fa-house text-muted-foreground w-4" /> My Dashboard
-                </Link>
-                {(ROLE_QUICK_LINKS[user.role] ?? []).map(({ icon, label, to }) => (
-                  <Link key={to} to={to} onClick={() => setOpen(false)} className="px-4 py-3 rounded-xl hover:bg-foreground/5 font-semibold flex items-center gap-2">
-                    <i className={`fas ${icon} text-muted-foreground w-4`} /> {label}
-                  </Link>
-                ))}
-                <Link to={settingsTo} onClick={() => setOpen(false)} className="px-4 py-3 rounded-xl hover:bg-foreground/5 font-semibold flex items-center gap-2">
-                  <i className="fas fa-gear text-muted-foreground w-4" /> Settings
-                </Link>
-                <button onClick={handleSignOut} className="px-4 py-3 rounded-xl font-semibold text-rose-500 text-left hover:bg-rose-50 transition flex items-center gap-2">
-                  <i className="fas fa-right-from-bracket w-4" /> Sign Out
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" onClick={() => setOpen(false)} className="px-4 py-3 rounded-xl hover:bg-foreground/5 font-semibold">Sign in</Link>
-                <Link to="/role-selection?mode=register" onClick={() => setOpen(false)} className="mt-1 text-center bg-gradient-brand text-primary-foreground px-4 py-3 rounded-xl font-bold">
-                  Join Needlyy
-                </Link>
-              </>
-            )}
-            {/* Language pills */}
-            <div className="flex gap-2 px-4 py-2">
-              {(["en", "si", "ta"] as Lang[]).map((l) => (
-                <button key={l} onClick={() => switchLang(l)} className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${lang === l ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}>
-                  {LANG_LABELS[l]}
-                </button>
-              ))}
-            </div>
+      {showMobile && (
+        <nav aria-label="Mobile menu" className="lg:hidden absolute inset-x-0 top-full bg-white border-b border-slate-200 shadow-xl px-4 py-3 max-h-[calc(100dvh-140px)] overflow-y-auto">
+          {[{ to: "/browse", label: "Browse Services" }, ...NAV, ...(canBecomeProvider ? [{ to: "/register/seller", label: "Become a Provider" }] : []), { to: "/pricing", label: "Provider Plans" }, { to: "/about", label: "About" }, { to: "/contact", label: "Contact" }].map((item) => (
+            <NavLink key={item.to} to={item.to} className={({ isActive }) => `block py-3 text-base font-medium border-b border-slate-100 ${isActive ? "text-green-700" : "text-slate-800"}`}>{item.label}</NavLink>
+          ))}
+          <div className="flex gap-2 py-4">
+            {(Object.keys(LANG_LABELS) as Lang[]).map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => pickLang(l)} className={`h-11 px-4 rounded-sm border text-sm font-medium ${lang === l ? "border-primary text-green-700" : "border-slate-200 text-slate-600"}`}>{LANG_LABELS[l]}</button>)}
           </div>
-        </div>
+          <div className="grid grid-cols-2 gap-2 pb-2 sm:hidden">
+            <Link to={user ? dashboardLink : "/login"} className="grid h-12 place-items-center rounded-sm border border-slate-300 text-sm font-semibold">{user ? "Dashboard" : "Sign In"}</Link>
+            <Link to="/post-request" className="grid h-12 place-items-center rounded-sm bg-secondary text-white text-sm font-semibold">Post a Task</Link>
+          </div>
+        </nav>
       )}
     </header>
   );

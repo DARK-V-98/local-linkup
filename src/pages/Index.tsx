@@ -1,46 +1,100 @@
-import CategoryIcon from "@/components/CategoryIcon";
 import AppShell from "@/components/layout/AppShell";
-import ServiceImage from "@/components/ServiceImage";
-import {SL_DISTRICTS} from "@/data/catalog";
-import {useCategories} from "@/hooks/useCategories";
-import {useSaved} from "@/hooks/useSaved";
-import {useServices} from "@/hooks/useServices";
-import {getUser} from "@/lib/auth";
-import {formatPrice} from "@/lib/format";
-import {usePageTitle} from "@/lib/usePageTitle";
-import {ArrowRight,ArrowUpRight,Check,ChevronRight,Heart,MapPin,MessageCircle,Search,ShieldCheck,Star,House,Monitor,GraduationCap,CalendarCheck} from "lucide-react";
-import {useMemo,useState} from "react";
-import {Link,useNavigate} from "react-router-dom";
-import {toast} from "sonner";
+import ServiceSearch from "@/components/ServiceSearch";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { Building2, Headphones, House, Laptop, LockKeyhole, ShieldCheck, Siren } from "lucide-react";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 
-const collections=[
- {title:"A little care for your home.",description:"Repairs, cleaning & everyday fixes",search:"Home Services",Icon:House,tone:"mint",number:"01"},
- {title:"Bring your next idea to life.",description:"Design, development & digital skills",search:"Technology",Icon:Monitor,tone:"blue",number:"02"},
- {title:"Make room for something new.",description:"Tutors, lessons & personal growth",search:"Education",Icon:GraduationCap,tone:"cream",number:"03"},
+const POPULAR = ["AC Repair", "Cleaning", "Plumbing", "Electrician", "Tutor", "Web Design"];
+
+const CATEGORIES = [
+  { title: "Daily Services", text: "Cleaning, maintenance and repairs for your home", to: "/browse?category=Home%20Services", Icon: House },
+  { title: "Professional Services", text: "Web, app and software specialists", to: "/browse?category=Technology", Icon: Laptop },
+  { title: "Emergency Services", text: "Urgent help from approved local providers", to: "/emergency", Icon: Siren },
+  { title: "Hotel Reservations", text: "Rooms and stays across Sri Lanka", to: "/hotels", Icon: Building2 },
 ];
-export default function Index(){
- usePageTitle("Local people. Life, made easier.");
- const navigate=useNavigate();const {categories}=useCategories({withCounts:true});const {services,loading,error}=useServices();
- const {savedIds,toggle}=useSaved();const user=getUser();
- const [query,setQuery]=useState("");const [district,setDistrict]=useState("All Districts");
- const featured=useMemo(()=>[...services].sort((a,b)=>b.reviews-a.reviews||b.rating-a.rating).slice(0,4),[services]);
- const search=(event:React.FormEvent)=>{event.preventDefault();const params=new URLSearchParams();if(query.trim())params.set("q",query.trim());if(district!=="All Districts")params.set("district",district);navigate(`/browse?${params.toString()}`);};
- return <AppShell fullBleed contentClassName="local-home-content"><div className="local-home">
-   <div className="home-utility"><span><span className="home-status-dot"/>{user?`Welcome back, ${user.name.split(" ")[0]}`:"GOOD PEOPLE. RIGHT AROUND THE CORNER."}</span><Link to="/browse"><MapPin size={14}/>Sri Lanka<ChevronRight size={14}/></Link></div>
-   <section className="local-hero" aria-labelledby="home-heading">
-     <div className="local-hero-copy"><p className="home-eyebrow">YOUR EVERYDAY, WITH A LITTLE HELP</p><h1 id="home-heading">Local people.<br/>Life, <span>made easier.</span></h1><p className="hero-description">The right skills. A real connection. Find local professionals for the things you need to get done.</p>
-       <form className="local-search" onSubmit={search} role="search"><label className="local-query"><Search size={20}/><span className="sr-only">What do you need help with?</span><input aria-label="What do you need help with?" value={query} onChange={e=>setQuery(e.target.value)} placeholder="What do you need help with?"/></label><div className="local-search-bottom"><label className="local-district"><MapPin size={17}/><select aria-label="Choose your district" value={district} onChange={e=>setDistrict(e.target.value)}>{SL_DISTRICTS.map(value=><option key={value}>{value}</option>)}</select></label><button type="submit">Find your person<ArrowRight size={18}/></button></div></form>
-       <div className="home-popular"><span>Try</span>{["Cleaning","Web design","Home tutor"].map(term=><Link key={term} to={`/browse?q=${encodeURIComponent(term)}`}>{term}<ArrowUpRight size={12}/></Link>)}</div>
-       <div className="hero-promise"><span><MessageCircle size={16}/>Talk directly</span><span><CalendarCheck size={16}/>Book with clarity</span><span><ShieldCheck size={16}/>Track every step</span></div>
-     </div>
-     <div className="local-hero-visual"><picture><source media="(max-width: 639px)" srcSet="/images/hero-local-mobile.png"/><img src="/images/hero-local-desktop.png" alt="Illustrative scene of Sri Lankan creative and home-service professionals" width="1536" height="1024" loading="eager"/></picture><div className="hero-photo-topline"><span>SKILLS MEET POSSIBILITY</span><ArrowUpRight size={20}/></div><div className="hero-photo-caption"><span className="photo-caption-icon"><Check size={18}/></span><div><strong>Good work starts with a connection.</strong><span>Find yours on Needlyy.</span></div></div><span className="hero-photo-note">Brand illustration</span></div>
-   </section>
-   <section className="home-section home-category-section" aria-labelledby="categories-heading"><div className="home-section-head"><div><p className="home-eyebrow">A LITTLE EXPERTISE GOES A LONG WAY</p><h2 id="categories-heading">What’s on your list?</h2></div><Link to="/browse">Explore all<ArrowRight size={17}/></Link></div><div className="local-categories">{categories.slice(0,8).map((category,index)=><Link key={category.id} to={`/browse?category=${encodeURIComponent(category.name)}`} className={`local-category category-colour-${index%4}`}><span className="local-category-icon"><CategoryIcon category={category.name} size={25}/></span><strong>{category.name}</strong><span>{category.serviceCount??0} services<ArrowUpRight size={14}/></span></Link>)}</div>{!categories.length&&<Link to="/browse" className="category-fallback">Explore services as professionals publish them<ArrowRight size={17}/></Link>}</section>
-   <section className="home-collections" aria-label="Explore by need">{collections.map(collection=><Link key={collection.title} to={`/browse?category=${encodeURIComponent(collection.search)}`} className={`collection-card collection-${collection.tone}`}><div><span className="collection-number">{collection.number} / EVERYDAY POSSIBILITIES</span><h3>{collection.title}</h3><p>{collection.description}</p></div><div className="collection-bottom"><collection.Icon size={42} strokeWidth={1.25}/><span><ArrowUpRight size={20}/></span></div></Link>)}</section>
-   <section className="home-section" aria-labelledby="services-heading"><div className="home-section-head"><div><p className="home-eyebrow">GOOD WORK, CLOSE TO HOME</p><h2 id="services-heading">Meet your next helping hand.</h2></div><Link to="/browse">All services<ArrowRight size={17}/></Link></div><div className="local-service-grid">{loading?Array.from({length:4},(_,index)=><div key={index} className="local-service-skeleton animate-pulse"/>):featured.map(service=><article key={service.id} className="local-service-card"><Link to={`/service/${service.id}`} className="local-service-photo" aria-label={`View ${service.title}`}><ServiceImage imageUrl={service.imageUrl} category={service.category}/><span>{service.category}</span></Link><button className="local-service-save" aria-label={savedIds.has(service.id)?"Remove saved service":"Save service"} aria-pressed={savedIds.has(service.id)} onClick={()=>void toggle(service.id).catch(()=>toast.error("Could not save this service."))}><Heart size={18} fill={savedIds.has(service.id)?"currentColor":"none"}/></button><div className="local-service-copy"><div className="local-service-meta"><span><MapPin size={13}/>{service.district}</span><span><Star size={13}/>{service.reviews?service.rating.toFixed(1):"New"}</span></div><h3><Link to={`/service/${service.id}`}>{service.title}</Link></h3><p>{service.seller}{service.sellerVerified&&<ShieldCheck size={14}/>}</p><div className="local-service-price"><span>From <strong>{formatPrice(service.price)}</strong></span><Link to={`/service/${service.id}`} aria-label={`Book ${service.title}`}><ArrowUpRight size={18}/></Link></div></div></article>)}</div>{!loading&&!featured.length&&<div className="local-empty"><img src="/images/service-toolkit-transparent.png" width="180" height="180" alt="" loading="lazy"/><div><p className="home-eyebrow">LET’S MAKE THE FIRST CONNECTION</p><h3>{error?"We couldn’t load the latest services.":"Your next helping hand is on the way."}</h3><p>{error?"Please try again shortly, or tell local professionals what you need.":"New services appear here as professionals publish them. In the meantime, put your request out there."}</p><Link to="/post-request">Post a request<ArrowRight size={17}/></Link></div></div>}</section>
-   <section className="local-request"><div className="request-symbol"><MessageCircle size={27}/></div><div><h2>Something a little more specific?</h2><p>Tell local professionals what you have in mind.</p></div><Link to="/post-request">Post your request<ArrowUpRight size={18}/></Link></section>
-   <section className="home-section home-how" aria-labelledby="how-heading"><div className="home-section-head"><div><p className="home-eyebrow">LESS SEARCHING. MORE LIVING.</p><h2 id="how-heading">A simpler way to get it done.</h2></div></div><div className="local-steps">{[{Icon:Search,title:"Find the right fit",text:"Explore real services, compare the details, and choose a professional."},{Icon:MessageCircle,title:"Make a connection",text:"Talk about the task, timing, and what a good result looks like."},{Icon:CalendarCheck,title:"Bring it all together",text:"Send a booking request and follow the job from your dashboard."}].map((step,index)=><div key={step.title}><div className="local-step-top"><span>0{index+1}</span><step.Icon size={22}/></div><h3>{step.title}</h3><p>{step.text}</p></div>)}</div></section>
-   <section className="local-seller"><div className="local-seller-copy"><p className="home-eyebrow">YOUR SKILLS. SOMEONE’S NEXT SOLUTION.</p><h2>Great at what you do?<br/><span>Let’s get you found.</span></h2><p>Make a home for your skills. Create your profile, share your services, and connect with your next client.</p><Link to="/register/seller">Start your seller journey<ArrowUpRight size={18}/></Link></div><div className="local-seller-art"><span className="seller-art-orbit"/><img src="/images/service-toolkit-transparent.png" alt="Green service toolkit with a blue handle" width="420" height="420" loading="lazy"/><span className="seller-art-caption">A little skill. A lot of possibility.</span></div></section>
-   <div className="home-closing"><span>Made for local connections.</span><Link to="/about">Get to know Needlyy<ArrowUpRight size={15}/></Link></div>
- </div></AppShell>;
+
+const STEPS = [
+  { title: "Post or Book", text: "Describe your task, or choose a service and send a booking request." },
+  { title: "Secure Payment via PayHere", text: "Online payments are held until you confirm that the job is complete." },
+  { title: "Confirm Completion", text: "Review the work, approve it, and leave feedback for your provider." },
+];
+
+const TRUST = [
+  { title: "Verified Pros", text: "Look for the badge: our team has reviewed their documents", Icon: ShieldCheck },
+  { title: "Protected Payments", text: "Card details stay on the gateway's secure page", Icon: LockKeyhole },
+  { title: "Local Support", text: "Here to help you in Sri Lanka", Icon: Headphones },
+];
+
+const wrap = "max-w-[1240px] mx-auto px-4 md:px-6";
+const heading = "font-display text-2xl md:text-[28px] font-semibold tracking-tight text-slate-900";
+
+export default function Index() {
+  usePageTitle("Find Trusted Service Providers in Sri Lanka");
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
+  return (
+    <AppShell fullBleed contentClassName="!bg-white">
+      <section className="bg-slate-50 border-b border-slate-200">
+        <div className={`${wrap} py-10 md:py-14 grid lg:grid-cols-[1.75fr_1fr] gap-8 lg:gap-12 items-center`}>
+          <div className="min-w-0">
+            <h1 className="font-display text-4xl md:text-[54px] leading-[1.12] font-semibold tracking-tight text-slate-900">
+              Find Trusted Service Providers <span className="text-primary">in Sri Lanka</span>
+            </h1>
+            <p className="mt-4 text-base md:text-lg text-slate-600">From home repairs to hotel bookings, find local pros for any task.</p>
+            <ServiceSearch variant="hero" className="mt-7" />
+            <div className="mt-4 flex flex-wrap gap-2">
+              {POPULAR.map((term) => (
+                <Link key={term} to={`/browse?q=${encodeURIComponent(term)}`} className="inline-flex items-center h-9 px-4 rounded-full border border-slate-200 bg-white text-sm text-slate-700 hover:border-primary hover:text-primary transition">{term}</Link>
+              ))}
+            </div>
+          </div>
+          <img src="/images/hero-local-desktop.png" alt="Illustration of two Sri Lankan service professionals" width="1536" height="1024" className="hidden lg:block w-full aspect-[1.1] object-cover rounded-2xl" />
+        </div>
+      </section>
+
+      <section className={`${wrap} py-12`} aria-labelledby="categories-heading">
+        <h2 id="categories-heading" className={heading}>Popular Service Categories</h2>
+        <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+          {CATEGORIES.map(({ title, text, to, Icon }) => (
+            <Link key={title} to={to} className="group rounded-xl border border-slate-200 bg-white p-4 md:p-5 hover:border-primary transition">
+              <Icon size={40} strokeWidth={1.4} className="text-primary" />
+              <h3 className="mt-5 text-base font-semibold text-slate-900">{title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">{text}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section id="how-it-works" className="bg-slate-50 border-y border-slate-200 scroll-mt-16" aria-labelledby="how-heading">
+        <div className={`${wrap} py-12`}>
+          <h2 id="how-heading" className={heading}>How Needlyy Works</h2>
+          <ol className="mt-7 grid md:grid-cols-3 gap-8">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="flex gap-4">
+                <span className="grid place-items-center w-11 h-11 rounded-full bg-primary/10 text-green-700 font-display font-semibold shrink-0">0{i + 1}</span>
+                <div>
+                  <h3 className="font-semibold text-slate-900">{step.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{step.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section aria-label="Why use Needlyy" className={`${wrap} py-8 grid md:grid-cols-3 gap-6 md:gap-8`}>
+        {TRUST.map(({ title, text, Icon }) => (
+          <div key={title} className="flex items-center gap-4">
+            <Icon size={32} strokeWidth={1.5} className="text-primary shrink-0" />
+            <div><h3 className="font-semibold text-slate-900">{title}</h3><p className="text-sm text-slate-600">{text}</p></div>
+          </div>
+        ))}
+      </section>
+    </AppShell>
+  );
 }

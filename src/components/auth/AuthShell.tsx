@@ -13,13 +13,8 @@ interface AuthShellProps {
 
 export default function AuthShell({ eyebrow, title, subtitle, children, footer, maxWidth = "max-w-3xl" }: AuthShellProps) {
   return (
-    <main className="min-h-screen bg-gradient-hero relative overflow-hidden">
-      {/* Decorative background */}
-      <div className="absolute inset-0 grid-overlay opacity-40 pointer-events-none" />
-      <div className="absolute -top-40 -left-40 w-[28rem] h-[28rem] bg-primary/15 blur-3xl rounded-full pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-[28rem] h-[28rem] bg-secondary/15 blur-3xl rounded-full pointer-events-none" />
-
-      <div className="relative container mx-auto px-4 py-8 md:py-12">
+    <main className="min-h-screen bg-white">
+      <div className="container mx-auto px-4 py-8 md:py-12">
         {/* Logo bar */}
         <Link to="/" className="inline-flex items-center gap-2 group">
           <BrandMark size={44}/><span className="text-xl font-semibold tracking-tight text-slate-900">Needlyy</span>
@@ -36,7 +31,7 @@ export default function AuthShell({ eyebrow, title, subtitle, children, footer, 
             {subtitle && <p className="mt-3 text-muted-foreground max-w-xl mx-auto">{subtitle}</p>}
           </div>
 
-          <div className="bg-background/80 backdrop-blur-xl border border-border rounded-3xl shadow-glass p-6 md:p-10">
+          <div className="bg-white border border-border rounded-2xl p-6 md:p-10">
             {children}
           </div>
 
