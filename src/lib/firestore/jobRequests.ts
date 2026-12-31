@@ -1,6 +1,5 @@
 import { db } from "@/lib/firebase";
 import {
-addDoc,
 collection,
 doc,
 getDoc,
@@ -10,6 +9,7 @@ orderBy,
 query,
 serverTimestamp,
 setDoc,
+writeBatch,
 type Timestamp
 } from "firebase/firestore";
 
@@ -30,7 +30,6 @@ export interface FSJobRequest {
   /** Absent for guest posts, which are allowed on this board */
   authorId?: string;
   authorName: string;
-  phone: string;
   verified: boolean;
   responses: number;
   status: "open" | "closed";
@@ -38,15 +37,27 @@ export interface FSJobRequest {
 }
 
 export async function addJobRequest(
-  request: Omit<FSJobRequest, "id" | "createdAt" | "responses" | "status">
+  request: Omit<FSJobRequest, "id" | "createdAt" | "responses" | "status">,
+  phone: string
 ): Promise<string> {
-  const ref = await addDoc(collection(db, JOB_REQUESTS_COL), {
+  const ref = doc(collection(db, JOB_REQUESTS_COL));
+  const batch = writeBatch(db);
+  batch.set(ref, {
     ...request,
     responses: 0,
     status: "open",
     createdAt: serverTimestamp(),
   });
+  // Kept out of the public post: only the author, admins and sellers who have quoted can read it.
+  batch.set(doc(ref, "private", "contact"), { phone });
+  await batch.commit();
   return ref.id;
+}
+
+/** The poster's phone number, readable once the signed-in seller has quoted. */
+export async function getJobContact(requestId: string): Promise<string> {
+  const snap = await getDoc(doc(db, JOB_REQUESTS_COL, requestId, "private", "contact"));
+  return snap.exists() ? String(snap.data().phone ?? "") : "";
 }
 
 export async function sendJobQuote(requestId:string,uid:string,name:string,message:string) {

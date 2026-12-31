@@ -3,7 +3,7 @@ service firebase.storage {
   match /b/{bucket}/o {
     function active() { return request.auth != null && request.auth.token.get('suspended', false) == false; }
     match /avatars/{uid} {
-      allow read: if true;
+      allow get: if true; // No list: the folder would reveal every account ID.
       allow write: if active() && request.auth.uid == uid && request.resource.size <= 2 * 1024 * 1024 && request.resource.contentType in ['image/jpeg','image/png'];
     }
     match /verifications/{uid}/{file} {

@@ -91,7 +91,7 @@ export default function BookingConfirm() {
             }} className="border rounded-xl p-3 font-bold">Confirm cash received directly</button>}
       <p className="text-sm text-slate-500">Cash is recorded after completion by the seller. A checkout callback alone never marks a payment paid.</p>
     </section>
-    {isBuyer && <form className="rounded-3xl border bg-card p-6 space-y-4" onSubmit={async (e) => {
+    {isBuyer && ["confirmed", "in_progress", "completed"].includes(booking.status) && <form className="rounded-3xl border bg-card p-6 space-y-4" onSubmit={async (e) => {
                 e.preventDefault();
                 setBusy(true);
                 try {

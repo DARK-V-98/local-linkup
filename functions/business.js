@@ -27,6 +27,8 @@ export function businessOperations(db, actor) {
                 throw new HttpsError("failed-precondition", "Approved property changes require support review. Suspended properties cannot resubmit.");
             if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.checkIn) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.checkOut))
                 fail("Enter check-in and check-out times.");
+            if (input.website && !/^https?:\/\/[^\s]+$/i.test(input.website))
+                fail("Enter a website address starting with https://.");
             await ref.set({ ownerId: user.uid, name: text(input.name, 120), district: text(input.district, 80), address: text(input.address, 500), description: text(input.description), phone: text(input.phone, 40), website: text(input.website ?? "", 300, false), checkIn: input.checkIn, checkOut: input.checkOut, facilities: strings(input.facilities), policy: text(input.policy), status: "pending", ...stamp }, { merge: false });
             return { id: user.uid };
         }

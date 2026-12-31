@@ -32,7 +32,7 @@ export default function MyServices() {
     try { await update(editTarget.id,{title:editTitle.trim(),price:Number(editPrice),description:editDesc.trim(),imageUrl:imageUrl.trim()}); toast.success("Your service is updated."); setEditTarget(null); }
     catch { toast.error("Could not update your service. Please try again."); } finally { setBusy(false); }
   };
-  const changeStatus = async(s:StoredService) => { if(busy) return; setBusy(true); try { await update(s.id,{status:s.status==="active"?"paused":"active"}); toast.success(s.status==="active"?"Service paused.":"Service published."); } catch { toast.error("Could not change the service status."); } finally { setBusy(false); } };
+  const changeStatus = async(s:StoredService) => { if(busy) return; if(s.status!=="active" && (s.moderation==="flagged"||s.moderation==="removed")) { toast.error("This listing was taken down by an admin. Contact support to restore it."); return; } setBusy(true); try { await update(s.id,{status:s.status==="active"?"paused":"active"}); toast.success(s.status==="active"?"Service paused.":"Service published."); } catch { toast.error("Could not change the service status."); } finally { setBusy(false); } };
   const deleteOne = async(s:StoredService) => { if(busy || !window.confirm(`Delete “${s.title}”? This cannot be undone.`)) return; setBusy(true); try { await remove(s.id); setSelected(prev=>new Set([...prev].filter(id=>id!==s.id))); toast.success("Service deleted."); } catch { toast.error("Could not delete this service."); } finally { setBusy(false); } };
   const bulk = async(action:"active"|"paused"|"delete") => {
     if(busy || !selected.size) return;

@@ -5,7 +5,7 @@ import { getFunctions,httpsCallable } from "firebase/functions";
 declare global {
   interface Window {
     payhere?: {
-      pay: (payment: PayHerePayment) => void;
+      startPayment: (payment: PayHerePayment) => void;
       onCompleted: (orderId: string) => void;
       onDismissed: () => void;
       onError: (error: string) => void;
@@ -69,5 +69,5 @@ export async function openPayHereCheckout(opts: CheckoutOptions): Promise<void> 
   window.payhere.onCompleted = opts.onSuccess;
   window.payhere.onDismissed = opts.onDismissed;
   window.payhere.onError = opts.onError;
-  window.payhere.pay(response.data);
+  window.payhere.startPayment(response.data);
 }

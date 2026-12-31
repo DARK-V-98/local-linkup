@@ -48,7 +48,7 @@ function toCatalogService(f: FirestoreService): CatalogService {
     district: f.district ?? "—",
     price: f.price ?? 0,
     priceUnit: f.priceUnit ? `per ${f.priceUnit}` : "",
-    status: (f.status as ServiceStatus) ?? "active",
+    status: f.moderation && f.moderation !== "none" ? f.moderation : (f.status as ServiceStatus) ?? "active",
     rating: f.rating ?? 0,
     orders: f.orders ?? 0,
     views: f.views ?? 0,
@@ -108,8 +108,9 @@ export default function AdminServices() {
       // The listing schema stores active/paused/draft. Moderation states map
       // onto those: flagged listings are paused, removed ones unpublished to
       // draft — either way they drop out of the public status=="active" query.
+      // `moderation` stops the seller from simply publishing the listing again.
       const stored = status === "flagged" ? "paused" : status === "removed" ? "draft" : status;
-      await updateFirestoreService(id, { status: stored });
+      await updateFirestoreService(id, { status: stored, moderation: status === "flagged" || status === "removed" ? status : "none" });
       toast.success(`Service ${status}.`);
     } catch {
       toast.error("Could not update this listing.");

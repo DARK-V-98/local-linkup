@@ -11,6 +11,19 @@ service cloud.firestore {
     function seller() { return active() && profile().role == 'seller'; }
     function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
     function text(value, max) { return value is string && value.size() > 0 && value.size() <= max; }
+    // Optional text: absent is fine, but it must be a string within its limit.
+    function short(data, field, max) { return data.get(field, '') is string && data.get(field, '').size() <= max; }
+    function added() { return request.resource.data; }
+    function stampedNow(field) { return request.resource.data[field] == request.time; }
+    // Display names shown to others must match the signed-in account, never a typed value.
+    function myName() { return profile().name; }
+    function validPrice(value) { return value is number && value > 0 && value <= 10000000; }
+    function validProfile(data) {
+      return text(data.name, 100) && short(data, 'phone', 40) && short(data, 'district', 200) && short(data, 'bio', 5000)
+        && short(data, 'sellerCategory', 200) && short(data, 'businessName', 200) && short(data, 'avatarUrl', 2000)
+        && short(data, 'website', 500) && short(data, 'facebook', 500) && short(data, 'instagram', 500)
+        && short(data, 'availability', 40) && short(data, 'startTime', 20) && short(data, 'endTime', 20) && short(data, 'responseTime', 40);
+    }
     function registrationOpen(role) {
       let path = /databases/$(database)/documents/settings/platform;
       return !exists(path) || (get(path).data.get('registrationOpen', true) == true && (role != 'seller' || get(path).data.get('newSellerApplications', true) == true));
@@ -24,15 +37,22 @@ service cloud.firestore {
         && request.resource.data.role in ['buyer','seller']
         && request.resource.data.verified == false
         && request.resource.data.totalOrders == 0 && request.resource.data.totalEarnings == 0
-        && text(request.resource.data.name, 100);
+        && short(added(), 'sellerType', 20) && short(added(), 'joinedAt', 40)
+        && validProfile(added());
       allow update: if (self(uid) && active()
         && changedOnly(['name','phone','district','bio','sellerCategory','businessName','avatarUrl','website','facebook','instagram','availability','workDays','startTime','endTime','responseTime','notificationPreferences','updatedAt'])
-        && text(request.resource.data.name, 100))
-        || (admin() && resource.data.role != 'developer'
+        && validProfile(added())
+        // A verified badge belongs to the checked identity, so it cannot be renamed to someone else.
+        && (resource.data.get('verified', false) != true || !added().diff(resource.data).affectedKeys().hasAny(['name','businessName'])))
+        // Admins manage buyers and sellers only. The owner manages admins, and nobody can lock out the owner.
+        || (admin() && resource.data.get('role', 'buyer') in ['buyer','seller'] && resource.data.get('email', '') != 'tikfese@gmail.com'
           && changedOnly(['status','verified','updatedAt']))
         || (developer() && changedOnly(['role','status','verified','updatedAt']) && request.resource.data.role in ['buyer','seller','admin']);
       allow delete: if false; // Account/data deletion requires the trusted server retention workflow.
-      match /saved/{serviceId} { allow read, write: if self(uid) && active(); }
+      match /saved/{serviceId} {
+        allow read, delete: if self(uid) && active();
+        allow create, update: if self(uid) && active() && added().keys().hasOnly(['serviceId','savedAt']) && added().serviceId == serviceId;
+      }
       match /notifications/{notificationId} {
         allow read: if self(uid) && active();
         allow update: if self(uid) && active() && changedOnly(['read']) && request.resource.data.read is bool;
@@ -40,51 +60,95 @@ service cloud.firestore {
       }
     }
     match /verifications/{uid} {
+      function ownDocument(index) {
+        return request.resource.data.documents.size() <= index
+          || (request.resource.data.documents[index].path is string
+            && request.resource.data.documents[index].path.matches('verifications/' + uid + '/[^/]+')
+            && request.resource.data.documents[index].name is string && request.resource.data.documents[index].name.size() <= 200);
+      }
+      function validApplication() {
+        return request.resource.data.documents is list && request.resource.data.documents.size() >= 2 && request.resource.data.documents.size() <= 3
+          && ownDocument(0) && ownDocument(1) && ownDocument(2)
+          && text(added().identityNumber, 100) && short(added(), 'idType', 100) && short(added(), 'businessRegistration', 200)
+          && short(added(), 'taxNumber', 200) && short(added(), 'experience', 500) && short(added(), 'skills', 2000)
+          && short(added(), 'teamSize', 100) && short(added(), 'website', 500) && short(added(), 'address', 1000);
+      }
       allow read: if self(uid) || admin();
       allow create: if self(uid) && seller() && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['status','idType','identityNumber','businessRegistration','taxNumber','documents','experience','skills','teamSize','website','address','submittedAt'])
-        && request.resource.data.documents is list && request.resource.data.documents.size() >= 2 && request.resource.data.documents.size() <= 3;
+        && validApplication();
       allow update: if (admin() && changedOnly(['status','notes','reviewedAt']))
         || (self(uid) && seller() && resource.data.status in ['pending','rejected'] && request.resource.data.status == 'pending'
           && changedOnly(['status','idType','identityNumber','businessRegistration','taxNumber','documents','experience','skills','teamSize','website','address','submittedAt'])
-          && request.resource.data.documents is list && request.resource.data.documents.size() >= 2 && request.resource.data.documents.size() <= 3);
+          && validApplication());
       allow delete: if false;
     }
     match /services/{serviceId} {
+      function validListing(data) {
+        return text(data.title,200) && text(data.description,10000) && validPrice(data.price)
+          && short(data,'category',200) && short(data,'categoryIcon',100) && short(data,'priceUnit',50) && short(data,'type',100)
+          && short(data,'district',200) && data.get('tags',[]) is list && data.get('tags',[]).size() <= 20;
+      }
+      function validImage(data) { return short(data,'imageUrl',2000) && (data.get('imageUrl','') == '' || data.imageUrl.matches('https://.*')); }
       allow read: if resource.data.status == 'active' || (active() && (resource.data.sellerId == request.auth.uid || admin()));
       allow create: if seller() && request.resource.data.sellerId == request.auth.uid
         && request.resource.data.status in ['active','draft','paused']
-        && text(request.resource.data.title,200) && text(request.resource.data.description,10000)
-        && request.resource.data.price is number && request.resource.data.price > 0 && request.resource.data.price <= 10000000
+        && request.resource.data.keys().hasOnly(['title','description','imageUrl','category','categoryIcon','price','priceUnit','type','tags','district','status','views','orders','rating','reviewCount','sellerId','sellerName','sellerPhone','sellerVerified','sellerDistrict','sellerBio','createdAt','updatedAt'])
+        && validListing(added()) && validImage(added())
+        && request.resource.data.sellerName == myName()
+        && short(added(),'sellerPhone',40) && short(added(),'sellerDistrict',200) && short(added(),'sellerBio',5000)
+        && stampedNow('createdAt') && stampedNow('updatedAt')
         && request.resource.data.rating == 0 && request.resource.data.reviewCount == 0
         && request.resource.data.orders == 0 && request.resource.data.views == 0
-        && request.resource.data.sellerVerified == false
-        && !request.resource.data.keys().hasAny(['badge','badgeIcon']);
+        && request.resource.data.sellerVerified == false;
       allow update: if admin() || (seller() && resource.data.sellerId == request.auth.uid
         && changedOnly(['title','description','imageUrl','category','categoryIcon','price','priceUnit','type','tags','district','status','updatedAt'])
         && request.resource.data.status in ['active','paused','draft']
-        && request.resource.data.price is number && request.resource.data.price > 0 && request.resource.data.price <= 10000000);
+        // A listing taken down by an admin stays down until an admin restores it.
+        && (request.resource.data.status != 'active' || !(resource.data.get('moderation','none') in ['flagged','removed']))
+        && validListing(added())
+        && (request.resource.data.get('imageUrl','') == resource.data.get('imageUrl','') || validImage(added())));
       allow delete: if admin() || (seller() && resource.data.sellerId == request.auth.uid);
     }
     match /categories/{id} { allow read: if true; allow write: if admin(); }
     match /settings/platform { allow read: if true; allow write: if admin(); }
     match /jobRequests/{id} {
-      allow read: if active(); // Contains the poster's contact details.
+      allow read: if active(); // The poster's phone number lives in private/contact.
       allow create: if active() && request.resource.data.authorId == request.auth.uid
         && request.resource.data.status == 'open' && request.resource.data.responses == 0
-        && request.resource.data.verified == profile().verified
-        && text(request.resource.data.title,200) && text(request.resource.data.description,5000);
+        && request.resource.data.keys().hasOnly(['title','category','categoryIcon','description','budget','district','urgency','authorId','authorName','verified','responses','status','createdAt'])
+        && request.resource.data.verified == profile().verified && stampedNow('createdAt')
+        && text(request.resource.data.title,200) && text(request.resource.data.description,5000) && text(request.resource.data.authorName,100)
+        && short(added(),'category',200) && short(added(),'categoryIcon',100) && short(added(),'budget',200) && short(added(),'district',200)
+        && request.resource.data.urgency in ['flexible','this_week','urgent'];
       allow update: if admin() || (active() && resource.data.authorId == request.auth.uid && changedOnly(['status']) && request.resource.data.status in ['open','closed']);
       allow delete: if admin() || (active() && resource.data.authorId == request.auth.uid);
       match /responses/{uid} {
         allow read: if self(uid) || (active() && get(/databases/$(database)/documents/jobRequests/$(id)).data.authorId == request.auth.uid) || admin();
-        allow create: if self(uid) && seller() && text(request.resource.data.message,2000);
+        // Only verified sellers may quote, because quoting reveals the poster's phone number.
+        allow create: if self(uid) && seller() && profile().verified == true && text(request.resource.data.message,2000)
+          && request.resource.data.keys().hasOnly(['sellerId','sellerName','message','createdAt'])
+          && request.resource.data.sellerId == uid && request.resource.data.sellerName == myName() && stampedNow('createdAt')
+          && get(/databases/$(database)/documents/jobRequests/$(id)).data.status == 'open'
+          && get(/databases/$(database)/documents/jobRequests/$(id)).data.authorId != uid;
         allow update, delete: if false;
+      }
+      match /private/contact {
+        allow get: if active() && (get(/databases/$(database)/documents/jobRequests/$(id)).data.authorId == request.auth.uid || admin()
+          || exists(/databases/$(database)/documents/jobRequests/$(id)/responses/$(request.auth.uid)));
+        allow create: if active() && getAfter(/databases/$(database)/documents/jobRequests/$(id)).data.authorId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['phone']) && text(request.resource.data.phone,40);
+        allow delete: if active() && (admin() || get(/databases/$(database)/documents/jobRequests/$(id)).data.authorId == request.auth.uid);
       }
     }
     match /bookings/{id} {
       function party() { return active() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid); }
       function bookingService() { return get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data; }
+      function historyKept() {
+        let before = resource.data.get('statusHistory', []);
+        let after = request.resource.data.get('statusHistory', []);
+        return after == before || (after.size() == before.size() + 1 && (before.size() == 0 || after[0:before.size()] == before) && after[before.size()].status == request.resource.data.status);
+      }
       function transition() {
         return (resource.data.status == 'pending' && request.resource.data.status in ['confirmed','cancelled'])
           || (resource.data.status == 'confirmed' && request.resource.data.status in ['in_progress','cancelled'])
@@ -100,9 +164,15 @@ service cloud.firestore {
         && request.resource.data.serviceTitle == bookingService().title && request.resource.data.vendorName == bookingService().sellerName
         && request.resource.data.status == 'pending'
         && text(request.resource.data.customerName,100) && text(request.resource.data.customerPhone,30)
-        && request.resource.data.date is string && request.resource.data.date.size() == 10;
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && short(added(),'time',50) && short(added(),'notes',5000) && short(added(),'district',200) && short(added(),'category',200) && short(added(),'categoryIcon',100)
+        && short(added(),'vendorPhone',40) && short(added(),'vendorInitial',10)
+        && added().get('extraData',{}) is map && added().get('extraData',{}).size() <= 30
+        && added().get('statusHistory',[]) is list && added().get('statusHistory',[]).size() <= 1
+        && stampedNow('createdAt') && stampedNow('updatedAt');
       allow update: if (party() || admin()) && transition()
         && changedOnly(['status','updatedAt','statusNote','cancelReason','completedAt','statusHistory'])
+        && short(added(),'statusNote',2000) && short(added(),'cancelReason',2000) && historyKept()
         && (admin() || resource.data.sellerId == request.auth.uid || (request.resource.data.status == 'cancelled' && resource.data.status in ['pending','confirmed']))
         // Paid cancellation must go through refund handling, not silently cancel funds.
         && (!exists(/databases/$(database)/documents/payments/$(id)) || get(/databases/$(database)/documents/payments/$(id)).data.status != 'paid' || request.resource.data.status != 'cancelled');
@@ -114,25 +184,47 @@ service cloud.firestore {
       allow create: if active() && request.resource.data.buyerId == request.auth.uid
         && booking().buyerId == request.auth.uid && request.resource.data.sellerId == booking().sellerId
         && request.resource.data.amount == booking().price && request.resource.data.status == 'open'
+        && request.resource.data.keys().hasOnly(['orderId','type','buyerId','buyerName','sellerId','sellerName','service','amount','description','status','messages','createdAt'])
+        // Raising one freezes payouts, so it needs an accepted booking.
+        && booking().status in ['confirmed','in_progress','completed']
+        && request.resource.data.type in ['no_show','quality','payment','fraud','other']
+        && request.resource.data.buyerName == booking().customerName && request.resource.data.sellerName == booking().vendorName
+        && request.resource.data['service'] == booking().serviceTitle && stampedNow('createdAt')
         && request.resource.data.messages == [] && text(request.resource.data.description,5000);
       allow update: if (admin() && changedOnly(['messages','status','resolution']))
         || (active() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid)
           && changedOnly(['messages']) && request.resource.data.messages is list
           && request.resource.data.messages.size() == resource.data.messages.size() + 1
-          && request.resource.data.messages.hasAll(resource.data.messages)
+          && (resource.data.messages.size() == 0 || request.resource.data.messages[0:resource.data.messages.size()] == resource.data.messages)
+          && request.resource.data.messages[request.resource.data.messages.size()-1].keys().hasOnly(['from','text','at'])
+          && text(request.resource.data.messages[request.resource.data.messages.size()-1].at,40)
           && request.resource.data.messages[request.resource.data.messages.size()-1].from == (resource.data.buyerId == request.auth.uid ? 'buyer' : 'seller')
           && text(request.resource.data.messages[request.resource.data.messages.size()-1].text,2000));
       allow delete: if false;
     }
     match /conversations/{id} {
       function party() { return active() && request.auth.uid in resource.data.participants; }
+      function chatService() { return get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data; }
+      // Your own unread count may only be cleared; the other side's may only go up by one.
+      function unreadOk() {
+        let mine = request.auth.uid == resource.data.buyerId ? 'unreadBuyer' : 'unreadSeller';
+        let theirs = request.auth.uid == resource.data.buyerId ? 'unreadSeller' : 'unreadBuyer';
+        return request.resource.data[mine] in [0, resource.data[mine]] && request.resource.data[theirs] in [resource.data[theirs], resource.data[theirs] + 1];
+      }
       allow read: if party();
       allow create: if active() && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.sellerId != request.auth.uid
-        && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.sellerId == request.resource.data.sellerId
+        && request.resource.data.keys().hasOnly(['participants','buyerId','sellerId','buyerName','buyerInitial','sellerName','sellerInitial','serviceId','serviceName','lastMessage','unreadBuyer','unreadSeller','lastAt','createdAt'])
+        && chatService().sellerId == request.resource.data.sellerId && chatService().status == 'active'
+        && request.resource.data.buyerName == myName() && request.resource.data.sellerName == chatService().sellerName
+        && request.resource.data.serviceName == chatService().title && request.resource.data.lastMessage == ''
+        && short(added(),'buyerInitial',10) && short(added(),'sellerInitial',10)
+        && stampedNow('lastAt') && stampedNow('createdAt')
         && request.resource.data.participants == [request.resource.data.buyerId,request.resource.data.sellerId]
         && request.resource.data.unreadBuyer == 0 && request.resource.data.unreadSeller == 0;
-      allow update: if party() && changedOnly(['lastMessage','lastAt','unreadBuyer','unreadSeller','buyerOnline','sellerOnline']);
+      allow update: if party() && changedOnly(['lastMessage','lastAt','unreadBuyer','unreadSeller','buyerOnline','sellerOnline'])
+        && short(added(),'lastMessage',4000) && unreadOk()
+        && (request.resource.data.lastAt == resource.data.lastAt || stampedNow('lastAt'));
       allow delete: if false;
       match /messages/{messageId} {
         function parent() { return get(/databases/$(database)/documents/conversations/$(id)).data; }
@@ -141,21 +233,32 @@ service cloud.firestore {
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.from == (parent().buyerId == request.auth.uid ? 'buyer' : 'seller')
           && text(request.resource.data.text,4000)
-          && request.resource.data.keys().hasOnly(['senderId','from','text','read','conversationId','sentAt']);
+          && request.resource.data.keys().hasOnly(['senderId','from','text','read','conversationId','sentAt'])
+          && request.resource.data.read == false && request.resource.data.conversationId == id && stampedNow('sentAt');
         allow update, delete: if false;
       }
     }
     match /feedPosts/{id} {
+      function validPost(data) {
+        return text(data.title,200) && text(data.description,5000) && short(data,'category',200)
+          && (!('price' in data) || validPrice(data.price))
+          && short(data,'imageUrl',2000) && (data.get('imageUrl','') == '' || data.imageUrl.matches('https://.*'));
+      }
       allow read: if true;
       allow create: if active() && request.resource.data.authorId == request.auth.uid
-        && text(request.resource.data.title,200) && text(request.resource.data.description,5000)
+        && request.resource.data.keys().hasOnly(['authorId','authorName','authorInitial','authorRole','category','title','description','price','imageUrl','likes','comments','shares','createdAt'])
+        && request.resource.data.authorName == myName() && request.resource.data.authorRole == (profile().role == 'seller' ? 'seller' : 'buyer')
+        && validPost(added()) && short(added(),'authorInitial',10) && stampedNow('createdAt')
         && request.resource.data.likes == 0 && request.resource.data.comments == 0 && request.resource.data.shares == 0;
-      allow update: if active() && resource.data.authorId == request.auth.uid && changedOnly(['title','description','imageUrl','price']);
+      allow update: if active() && resource.data.authorId == request.auth.uid && changedOnly(['title','description','imageUrl','price']) && validPost(added());
       allow delete: if active() && (resource.data.authorId == request.auth.uid || admin());
-      match /likes/{uid} { allow read: if active(); allow create, delete: if self(uid) && active(); allow update: if false; }
+      match /likes/{uid} { allow read: if active(); allow create: if self(uid) && active() && added().keys().hasOnly(['createdAt']); allow delete: if self(uid) && active(); allow update: if false; }
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if active() && request.resource.data.authorId == request.auth.uid && text(request.resource.data.text,2000);
+        allow create: if active() && request.resource.data.authorId == request.auth.uid && text(request.resource.data.text,2000)
+          && request.resource.data.keys().hasOnly(['authorId','authorName','authorInitial','text','postId','createdAt'])
+          && request.resource.data.authorName == myName() && short(added(),'authorInitial',10)
+          && request.resource.data.postId == id && stampedNow('createdAt');
         allow delete: if active() && (resource.data.authorId == request.auth.uid || admin());
       }
     }
@@ -168,14 +271,16 @@ service cloud.firestore {
         && request.resource.data.sellerId == booking().sellerId
         && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
         && request.resource.data.text is string && request.resource.data.text.size() <= 1000
-        && !request.resource.data.keys().hasAny(['reply','repliedAt']);
+        && request.resource.data.keys().hasOnly(['bookingId','serviceId','sellerId','buyerId','author','initial','rating','text','createdAt'])
+        && request.resource.data.author == myName() && short(added(),'initial',10) && stampedNow('createdAt');
       allow update: if active() && resource.data.sellerId == request.auth.uid && changedOnly(['reply','repliedAt']) && text(request.resource.data.reply,2000);
       allow delete: if admin();
     }
     match /submissions/{id} {
       allow create: if active() && request.resource.data.authorId == request.auth.uid
         && request.resource.data.kind in ['contact','overseas','emergency','newsletter','account_deletion','account_deactivation']
-        && request.resource.data.status == 'open' && request.resource.data.payload is map
+        && request.resource.data.status == 'open' && request.resource.data.payload is map && request.resource.data.payload.size() <= 30
+        && request.resource.data.email == request.auth.token.email && request.resource.data.authorName == myName() && stampedNow('createdAt')
         && request.resource.data.keys().hasOnly(['kind','authorId','authorName','email','payload','status','createdAt']);
       allow read: if admin() || (active() && resource.data.authorId == request.auth.uid);
       allow update: if admin() && changedOnly(['status','notes','updatedAt']) && request.resource.data.status in ['open','in_progress','closed'];

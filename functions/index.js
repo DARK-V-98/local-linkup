@@ -53,6 +53,9 @@ export const createCheckout = onCall({ ...options, secrets: [secret] }, async (r
             throw new HttpsError("failed-precondition", "The seller must accept this booking before payment.");
         if (payment.data()?.status === "paid")
             throw new HttpsError("already-exists", "This booking is already paid.");
+        // Restarting checkout would erase the record of a refund or chargeback.
+        if (payment.data()?.status === "reversed")
+            throw new HttpsError("failed-precondition", "This payment was reversed. Contact support.");
         const data = snap.data();
         const amountMinor = toMinor(data.price);
         tx.set(db.doc(`payments/${bookingId}`), { bookingId, buyerId: data.buyerId, sellerId: data.sellerId, serviceTitle: data.serviceTitle, amountMinor, currency: "LKR", method: "payhere", test: sandbox.value() === "true", status: "pending", released: false, createdAt: FieldValue.serverTimestamp() });
@@ -90,6 +93,7 @@ export const payhereNotify = onRequest({ ...options, secrets: [secret] }, async 
         await db.runTransaction(async (tx) => {
             const ref = db.doc(`payments/${bookingId}`);
             const snap = await tx.get(ref);
+            const booking = await tx.get(db.doc(`bookings/${bookingId}`));
             if (!snap.exists || snap.data().amountMinor !== toMinor(body.payhere_amount))
                 throw new Error("Payment amount mismatch");
             if (snap.data().status === "paid") {
@@ -98,11 +102,14 @@ export const payhereNotify = onRequest({ ...options, secrets: [secret] }, async 
                         tx.set(db.doc(`balances/${snap.data().sellerId}`), { availableMinor: FieldValue.increment(-snap.data().releasedMinor), riskHold: true }, { merge: true });
                     tx.update(ref, { status: "reversed", released: false, reversalCode: body.status_code, updatedAt: FieldValue.serverTimestamp() });
                 }
+                // A second, different successful payment means the buyer was charged twice.
+                else if (body.status_code === "2" && String(body.payment_id ?? "") !== snap.data().providerPaymentId)
+                    tx.update(ref, { refundRequired: true, duplicatePaymentIds: FieldValue.arrayUnion(String(body.payment_id ?? "")), updatedAt: FieldValue.serverTimestamp() });
                 return; // Duplicate or out-of-order notifications cannot double-credit.
             }
             if (snap.data().status === "reversed")
                 return;
-            tx.update(ref, { status: body.status_code === "2" ? "paid" : body.status_code === "0" ? "pending" : "failed", providerPaymentId: String(body.payment_id ?? ""), providerStatus: String(body.status_code), updatedAt: FieldValue.serverTimestamp() });
+            tx.update(ref, { status: body.status_code === "2" ? "paid" : body.status_code === "0" ? "pending" : "failed", providerPaymentId: String(body.payment_id ?? ""), providerStatus: String(body.status_code), ...(body.status_code === "2" && booking.data()?.status === "cancelled" ? { refundRequired: true } : {}), updatedAt: FieldValue.serverTimestamp() });
         });
         await releaseFunds(bookingId);
         res.status(200).send("OK");
@@ -177,6 +184,8 @@ export const resolvePayout = onCall(options, async (request) => {
         if (!snap.exists || snap.data().status !== "pending")
             throw new HttpsError("failed-precondition", "This payout has already been reviewed.");
         const data = snap.data();
+        if (data.sellerId === user.uid)
+            throw new HttpsError("permission-denied", "Another administrator must review your own payout.");
         const balanceRef = db.doc(`balances/${data.sellerId}`);
         const balance = await tx.get(balanceRef);
         if (status === "paid" && (balance.data()?.payoutHold || balance.data()?.riskHold))

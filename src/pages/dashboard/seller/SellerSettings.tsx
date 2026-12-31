@@ -183,7 +183,7 @@ export default function SellerSettings() {
             <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
               <h3 className="font-black text-slate-900">Basic Information</h3>
               <div className="grid sm:grid-cols-2 gap-4">
-                <Field label="Full Name" value={profile.name} onChange={(v) => setProfile({ ...profile, name: v })} placeholder="Your full name" icon="fa-user" />
+                <Field label="Full Name" value={profile.name} onChange={(v) => user?.verified ? toast.info("Your name is locked because your identity is verified. Contact support to change it.") : setProfile({ ...profile, name: v })} placeholder="Your full name" icon="fa-user" />
                 <Field label="Phone / WhatsApp" value={profile.phone} onChange={(v) => setProfile({ ...profile, phone: v })} placeholder="+94 77 123 4567" icon="fa-phone" />
               </div>
               <Field label="Email" value={profile.email} onChange={() => toast.info("Your sign-in email is managed by Firebase Authentication.")} placeholder="you@example.com" icon="fa-envelope" type="email" />

@@ -38,6 +38,8 @@ export interface StoredService {
     tags: string[];
     district: string;
     status: 'active' | 'paused' | 'draft';
+    /** Set by admins; a flagged or removed listing cannot be republished by its seller. */
+    moderation?: 'none' | 'flagged' | 'removed';
     views: number;
     orders: number;
     rating: number;
