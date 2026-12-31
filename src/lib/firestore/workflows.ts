@@ -3,7 +3,7 @@ import { adminAction } from "@/lib/firestore/admin";
 import { auth, db, isFirebaseConfigured, storage } from "@/lib/firebase";
 import { validateUpload } from "@/lib/validation";
 import { addDoc, collection, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { serverCall } from "@/lib/serverCall";
 import { ref, uploadBytes } from "firebase/storage";
 export type SubmissionKind = "contact" | "overseas" | "emergency" | "newsletter" | "account_deletion" | "account_deactivation";
 export interface Submission {
@@ -75,18 +75,10 @@ export async function submitVerification(data: FormData, details: Record<string,
     const { sellerType: _type, ...fields } = details;
     await setDoc(doc(db, "verifications", user.id), { ...fields, identityNumber: String(data.get("nic") ?? data.get("tin") ?? ""), idType: String(data.get("idType") ?? "Business registration"), documents, status: "pending", submittedAt: serverTimestamp() }, { merge: true });
 }
-export async function viewVerificationFile(uid: string, path: string) {
-    const result = await httpsCallable<{
-        uid: string;
-        path: string;
-    }, {
-        url: string;
-    }>(getFunctions(undefined, "us-central1"), "verificationDocument")({ uid, path });
-    const link = document.createElement("a");
-    link.href = result.data.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.click();
+/** Private identity documents are read through the server, which checks that the caller is an admin. */
+export async function loadVerificationFile(uid: string, path: string): Promise<Blob> {
+    const file = await serverCall<{ type: string; data: string }>("verificationDocument", { uid, path });
+    return new Blob([Uint8Array.from(atob(file.data), character => character.charCodeAt(0))], { type: file.type });
 }
 export function subscribeVerifications(callback: (items: Verification[]) => void, fail: (error: unknown) => void) {
     return onSnapshot(collection(db, "verifications"), snap => callback(snap.docs.map(item => ({ ...item.data(), id: item.id }) as Verification)), fail);
@@ -101,7 +93,7 @@ export async function reviewVerification(uid: string, status: "approved" | "reje
         batch.update(doc(db, "users", uid), { verified: status === "approved", updatedAt: serverTimestamp() });
     });
 }
-export const defaultSettings = { siteName: "Needlyy", supportEmail: "support@needlyy.lk", supportPhone: "", whatsappNumber: "", legalName: "", registrationNo: "", businessAddress: "", facebookUrl: "", instagramUrl: "", xUrl: "", linkedinUrl: "", announcement: "", registrationOpen: true, newSellerApplications: true, bookingsOpen: true, postingOpen: true };
+export const defaultSettings = { siteName: "Needlyy", supportEmail: "support@needlyy.lk", supportPhone: "", whatsappNumber: "", legalName: "", registrationNo: "", businessAddress: "", facebookUrl: "", instagramUrl: "", xUrl: "", linkedinUrl: "", announcement: "", registrationOpen: true, newSellerApplications: true, bookingsOpen: true, postingOpen: true, onlinePayments: false };
 export type PlatformSettings = typeof defaultSettings;
 export async function getPlatformSettings(): Promise<PlatformSettings> {
     const snap = await getDoc(doc(db, "settings", "platform"));

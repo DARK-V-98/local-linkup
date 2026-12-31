@@ -1,7 +1,7 @@
 import { getUser } from "@/lib/auth";
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { serverCall } from "@/lib/serverCall";
 import { useEffect, useState } from "react";
 export interface Payment {
     id: string;
@@ -59,4 +59,4 @@ export function usePayments(role: "buyer" | "seller" | "admin") {
     }, [role, user?.id]);
     return { payments, payouts, balance, loading, error };
 }
-export async function callWorkflow(name: string, data: unknown) { return httpsCallable(getFunctions(undefined, "us-central1"), name)(data); }
+export async function callWorkflow(name: string, data: unknown) { return serverCall(name, data); }

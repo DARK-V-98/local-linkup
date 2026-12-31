@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import { collection, doc, onSnapshot, query, where, type QueryConstraint } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { serverCall } from "@/lib/serverCall";
 import { db } from "@/lib/firebase";
 export async function businessCommand(action: string, data: Record<string, unknown> = {}) {
-    const result = await httpsCallable<Record<string, unknown>, {
-        id?: string;
-    }>(getFunctions(undefined, "us-central1"), "businessOperations")({ action, ...data });
-    return result.data;
+    return serverCall<{ id?: string }>("businessOperations", { action, ...data });
 }
 export function useBusinessDoc<T>(path: string) {
     const [value, setValue] = useState<T | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState("");

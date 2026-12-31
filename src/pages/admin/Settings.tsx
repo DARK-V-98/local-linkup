@@ -11,6 +11,7 @@ const TEXT_FIELDS = [
 const SWITCHES = [
     ["registrationOpen", "Accept new registrations"], ["newSellerApplications", "Accept new seller applications"],
     ["bookingsOpen", "Accept new bookings"], ["postingOpen", "Accept new feed posts and job requests"],
+    ["onlinePayments", "Show “Pay with PayHere” to buyers (turn on only after PayHere is set up)"],
 ] as const;
 export default function Settings() {
     const [settings, setSettings] = useState(defaultSettings);

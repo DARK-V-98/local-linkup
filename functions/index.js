@@ -5,16 +5,19 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
-import { defineSecret, defineString } from "firebase-functions/params";
+import { defineString } from "firebase-functions/params";
 import { checkoutHash, validNotification, toMinor, canSettle } from "./payments.js";
 initializeApp();
 const db = getFirestore("needlyy");
-const secret = defineSecret("PAYHERE_MERCHANT_SECRET");
-const merchant = defineString("PAYHERE_MERCHANT_ID");
-const site = defineString("SITE_ORIGIN");
+// Only the two PayHere functions need the secret, so everything else can be deployed before PayHere is set up.
+const PAYHERE_SECRET = "PAYHERE_MERCHANT_SECRET";
+const secret = { value: () => process.env[PAYHERE_SECRET] ?? "" };
+const merchant = defineString("PAYHERE_MERCHANT_ID", { default: "" });
+const site = defineString("SITE_ORIGIN", { default: "https://needlyy.com" });
 const sandbox = defineString("PAYHERE_SANDBOX", { default: "true" });
 const OWNER = "tikfese@gmail.com";
-const options = { region: "us-central1", maxInstances: 10 };
+// Small instances: the project has a regional CPU quota that all functions share.
+const options = { region: "us-central1", cpu: "gcf_gen1", concurrency: 1, maxInstances: 3 };
 async function actor(request, admin = false) {
     if (!request.auth)
         throw new HttpsError("unauthenticated", "Sign in first.");
@@ -35,7 +38,9 @@ function requireText(value, max = 200) {
         throw new HttpsError("invalid-argument", "Check the required fields.");
     return value.trim();
 }
-export const createCheckout = onCall({ ...options, secrets: [secret] }, async (request) => {
+/** Same record the admin pages write, for changes made by the server. */
+const adminLog = (user, action, target, detail = "") => db.collection("adminLogs").add({ actorId: user.uid, actorName: user.name ?? "Admin", action, target: String(target).slice(0, 300), detail: detail.slice(0, 500), createdAt: FieldValue.serverTimestamp() });
+export const createCheckout = onCall({ ...options, secrets: [PAYHERE_SECRET] }, async (request) => {
     const user = await actor(request);
     const bookingId = id(request.data?.bookingId);
     const origin = site.value().replace(/\/$/, "");
@@ -78,13 +83,13 @@ async function releaseFunds(bookingId) {
         tx.update(paymentRef, { released: true, releasedMinor: net, releasedAt: FieldValue.serverTimestamp() });
     });
 }
-export const payhereNotify = onRequest({ ...options, secrets: [secret] }, async (req, res) => {
+export const payhereNotify = onRequest({ ...options, secrets: [PAYHERE_SECRET] }, async (req, res) => {
     if (req.method !== "POST") {
         res.status(405).send("POST required");
         return;
     }
     const body = req.body;
-    if (!body || !validNotification(body, merchant.value(), secret.value())) {
+    if (!body || !merchant.value() || !secret.value() || !validNotification(body, merchant.value(), secret.value())) {
         res.status(400).send("Invalid signature");
         return;
     }
@@ -195,17 +200,24 @@ export const resolvePayout = onCall(options, async (request) => {
         tx.update(balanceRef, { reservedMinor: FieldValue.increment(-data.amountMinor), ...(status === "rejected" ? { availableMinor: FieldValue.increment(data.amountMinor) } : { paidOutMinor: FieldValue.increment(data.amountMinor) }) });
         tx.update(ref, { status, reference, reviewedBy: user.uid, reviewedAt: FieldValue.serverTimestamp() });
     });
+    await adminLog(user, status === "paid" ? "Recorded payout" : "Rejected payout", payoutId, reference);
     return { ok: true };
 });
-export const verificationDocument = onCall(options, async (request) => {
-    await actor(request, true);
+export const verificationDocument = onCall({ ...options, memory: "512MiB" }, async (request) => {
+    const user = await actor(request, true);
     const uid = id(request.data?.uid);
     const path = requireText(request.data?.path, 400);
     const snap = await db.doc(`verifications/${uid}`).get();
     if (!path.startsWith(`verifications/${uid}/`) || !snap.data()?.documents?.some(doc => doc.path === path))
         throw new HttpsError("permission-denied", "Document unavailable.");
-    const [url] = await getStorage().bucket().file(path).getSignedUrl({ action: "read", expires: Date.now() + 5 * 60 * 1000, responseDisposition: "attachment" });
-    return { url };
+    const file = getStorage().bucket().file(path);
+    const [metadata] = await file.getMetadata().catch(() => { throw new HttpsError("failed-precondition", "This file is missing. Ask the seller to send it again."); });
+    if (!["image/jpeg", "image/png", "application/pdf"].includes(metadata.contentType) || Number(metadata.size) > 5 * 1024 * 1024)
+        throw new HttpsError("failed-precondition", "This file type cannot be opened.");
+    const [content] = await file.download();
+    const seller = (await db.doc(`users/${uid}`).get()).data();
+    await adminLog(user, "Opened seller document", seller?.name ?? uid, snap.data().documents.find(doc => doc.path === path).name);
+    return { type: metadata.contentType, data: content.toString("base64") };
 });
 export const syncAccountState = onDocumentWritten({ ...options, database: "needlyy", document: "users/{uid}" }, async (event) => {
     if (!event.data?.after.exists)
@@ -334,7 +346,13 @@ export const reviewNotifications = onDocumentCreated({ ...options, database: "ne
     await db.doc(`users/${review.sellerId}/notifications/${event.id}`).set({ type: "review", title: "New service review", body: `${review.author} left a ${review.rating}-star review.`, link: `/service/${review.serviceId}`, read: false, createdAt: FieldValue.serverTimestamp() });
 });
 
-export const businessOperations = createBusinessOperations(db, actor);
+export const verificationNotifications = onDocumentWritten({ ...options, database: "needlyy", document: "verifications/{uid}" }, async (event) => {
+    const status = event.data?.after.data()?.status;
+    if (!["approved", "rejected"].includes(status) || status === event.data.before.data()?.status)
+        return;
+    await db.doc(`users/${event.params.uid}/notifications/${event.id}`).set({ type: "review", title: status === "approved" ? "Your identity is verified" : "Your documents were not accepted", body: status === "approved" ? "Your verified badge is now active." : "Open Identity verification to check your documents and send them again.", link: "/dashboard/seller/verification", read: false, createdAt: FieldValue.serverTimestamp() });
+});
+export const businessOperations = createBusinessOperations(db, actor, adminLog);
 
 export const hotelRequestNotifications = onDocumentWritten({ ...options, database: "needlyy", document: "hotelRequests/{id}" }, async event => {
     if (!event.data?.after.exists) return;

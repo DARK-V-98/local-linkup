@@ -1,6 +1,7 @@
 import AppShell from "@/components/layout/AppShell";
 import OrderTimeline from "@/components/OrderTimeline";
 import { callWorkflow, type Payment } from "@/hooks/usePayments";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/firebase";
 import { subscribeToBooking, type FirestoreBooking } from "@/lib/firestore/bookings";
@@ -14,6 +15,7 @@ import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 export default function BookingConfirm() {
     const { id } = useParams();
+    const { onlinePayments } = usePlatformSettings();
     const [booking, setBooking] = useState<FirestoreBooking | null>(null);
     const [payment, setPayment] = useState<Payment | null>(null);
     const [loading, setLoading] = useState(true);
@@ -74,8 +76,8 @@ export default function BookingConfirm() {
             }}>Approve service delivery</button></section>}
     <OrderTimeline booking={{ ...booking, createdAt: tsToIso(booking.createdAt) }}/>
     <section className="rounded-3xl border bg-card p-6 space-y-4"><h2 className="text-xl font-black">Payment</h2><p>{payment?.status === "paid" ? `Verified ${payment.test ? "test " : ""}${payment.method} payment: ${formatPrice(payment.amountMinor / 100)}` : payment ? `Payment status: ${payment.status}` : "No payment recorded."}</p>
-      {isBuyer && payment?.status !== "paid" && ["confirmed", "in_progress", "completed"].includes(booking.status) && <button disabled={busy} onClick={() => void checkout()} className="rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold disabled:opacity-50">{busy ? "Opening checkout…" : "Pay with PayHere"}</button>}
-      {booking.status === "pending" && <p className="text-sm text-slate-500">The seller must accept your request before online payment.</p>}
+      {onlinePayments && isBuyer && payment?.status !== "paid" && ["confirmed", "in_progress", "completed"].includes(booking.status) && <button disabled={busy} onClick={() => void checkout()} className="rounded-xl bg-primary text-primary-foreground px-5 py-3 font-bold disabled:opacity-50">{busy ? "Opening checkout…" : "Pay with PayHere"}</button>}
+      {booking.status === "pending" && <p className="text-sm text-slate-500">{onlinePayments ? "The seller must accept your request before online payment." : "Wait for the seller to accept your request. You pay the seller directly."}</p>}
       {isSeller && booking.status === "completed" && payment?.status !== "paid" && <button disabled={busy} onClick={async () => {
                 setBusy(true);
                 try {

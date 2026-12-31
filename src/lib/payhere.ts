@@ -1,4 +1,4 @@
-import { getFunctions,httpsCallable } from "firebase/functions";
+import { serverCall } from "@/lib/serverCall";
 // PayHere (Sri Lanka) payment gateway integration
 // Docs: https://support.payhere.lk/api-&-mobile-sdk/payhere-checkout
 
@@ -65,9 +65,9 @@ export async function openPayHereCheckout(opts: CheckoutOptions): Promise<void> 
     return;
   }
 
-  const response=await httpsCallable<{bookingId:string},PayHerePayment>(getFunctions(undefined,"us-central1"),"createCheckout")({bookingId:opts.orderId});
+  const payment = await serverCall<PayHerePayment>("createCheckout", { bookingId: opts.orderId });
   window.payhere.onCompleted = opts.onSuccess;
   window.payhere.onDismissed = opts.onDismissed;
   window.payhere.onError = opts.onError;
-  window.payhere.startPayment(response.data);
+  window.payhere.startPayment(payment);
 }

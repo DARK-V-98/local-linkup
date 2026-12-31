@@ -12,8 +12,8 @@ const strings = (value, max = 20) => { if (!Array.isArray(value) || value.length
 const integer = (value, min, max) => { if (!Number.isSafeInteger(value) || value < min || value > max)
     fail("Check numeric fields."); return value; };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-export function businessOperations(db, actor) {
-    return onCall({ region: "us-central1", maxInstances: 10 }, async (request) => {
+export function businessOperations(db, actor, adminLog = async () => {}) {
+    return onCall({ region: "us-central1", cpu: "gcf_gen1", concurrency: 1, maxInstances: 5 }, async (request) => {
         const user = await actor(request), data = request.data ?? {}, action = data.action;
         const seller = () => { if (user.role !== "seller" && user.role !== "admin" && user.role !== "developer")
             throw new HttpsError("permission-denied", "A seller account is required."); };
@@ -127,6 +127,7 @@ export function businessOperations(db, actor) {
                         tx.delete(publicRef);
                 }
             });
+            await adminLog(user, "Reviewed business application", `${kind} ${uid}`, status.replaceAll("_", " "));
             return { id: uid };
         }
         if (action === "requestStay") {

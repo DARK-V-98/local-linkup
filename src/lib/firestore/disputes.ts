@@ -60,10 +60,9 @@ export async function addDisputeMessage(
   message: FSDisputeMessage,
   status?: DisputeStatus
 ): Promise<void> {
-  await updateDoc(doc(db, DISPUTES_COL, id), {
-    messages: arrayUnion(message),
-    ...(status ? { status } : {}),
-  });
+  const changes = { messages: arrayUnion(message), ...(status ? { status } : {}) };
+  if (message.from === "admin") await adminAction("Replied to dispute", id, message.text, (batch) => batch.update(doc(db, DISPUTES_COL, id), changes));
+  else await updateDoc(doc(db, DISPUTES_COL, id), changes);
 }
 
 export async function setDisputeStatus(
